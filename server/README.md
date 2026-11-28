@@ -3,10 +3,9 @@
 The part of Math Contest Trainer that runs on your Mac: a Postgres database, an API, and the
 agents that write problems, check answers and tutor, using your own Claude key.
 
-The app can now be opened from this server at http://localhost:8000. Its Claude calls then go
-through the server with the model each agent is set to in `config/agents.toml`. **For now it
-still saves progress in the browser, not in the database**, so keep using the copy in Claude
-for real practice until the next change moves saving to the API.
+The app can be opened from this server at http://localhost:8000. Its Claude calls go through
+the server with the model each agent is set to in `config/agents.toml`, and progress is saved in
+the database. Progress here and in the copy in Claude are separate.
 
 ## One-time setup
 

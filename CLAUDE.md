@@ -4,17 +4,19 @@ A practice app for a grade 5-6 student preparing for Math Kangaroo, MOEMS Divisi
 
 ## Files
 
-- `app.src.html`: the whole app (HTML, CSS, JavaScript). Contains the placeholder `__SKILLMAP__`.
-- `skill_map.json`: contests, topics, skills, level anchors, the Kangaroo style guide, and which figure types each skill may use.
-- `build.py`: embeds the skill map into the source to produce the built page.
+- `src/index.html`, `src/css/*.css`, `src/js/*.js`: the app. The JavaScript files share one scope and are joined in file-name order, so a file may use anything defined in an earlier one. `src/js` contains the placeholder `__SKILLMAP__`.
+- `skill_map.json`: contests, topics, skills, level anchors, the contest style guides and papers, and which figure types each skill may use.
+- `build.py`: joins the source files and embeds the skill map to produce the built page.
 - `math-contest-trainer.html`: the built page that gets published. Generated, never edited by hand.
+- `server/`: the local backend (see below).
+- `docs/roadmap.md`: plans, decisions made with the owner, open questions and what comes next. Read it before starting new work.
 
 ## Build and publish
 
-1. Edit `app.src.html` or `skill_map.json`.
+1. Edit the files under `src/` or `skill_map.json`.
 2. Run `python3 build.py`, then `python3 build.py --check`.
 3. Commit the source and the built page together.
-4. The live page is a Claude artifact published from `math-contest-trainer.html` with the `sample`, `db` and `user` capabilities. Republish to the same artifact so the link and saved progress are kept.
+4. The live page is a Claude artifact published from `math-contest-trainer.html` with the `sample`, `db` and `user` capabilities. Republish to the same artifact so the link and saved progress are kept. Publishing is done from a Claude chat on claude.ai.
 
 ## Rules
 
