@@ -1,5 +1,6 @@
 function render() {
   document.querySelector('.book').classList.toggle('gate', !!(env.signingIn || env.picking));
+  document.querySelector('.book').classList.toggle('signin', !!env.signingIn);   // the sign-in page draws its own bigger header
   if (env.signingIn) { $('view').replaceChildren(...viewSignIn()); return; }      // another device signs in first (12d-sign-in.js)
   if (env.picking) { $('view').replaceChildren(...viewPicker()); return; }       // who's practicing? (12c-child-picker.js)
   const route = ['practice', 'progress', 'parents', 'mock', 'score'].find(r => location.hash === '#' + r) || 'home';
