@@ -64,8 +64,9 @@ function settle() {                  // (re)apply this problem's outcome from th
 }
 function check() {
   const c = cur, id = c.target.skill;
-  if (c.picked == null || c.checked) return;
-  c.checked = true; c.correct = c.picked === c.p.answer; c.ms = Date.now() - c.t0;
+  if (blankAnswer(c.picked) || c.checked) return;
+  if (isTyped(c.p)) c.picked = String(c.picked).trim().slice(0, 40);
+  c.checked = true; c.correct = isRight(c.p, c.picked); c.ms = Date.now() - c.t0;
   c.before = clone(skillState(id));
   const goal = goals().day, soFar = doneToday();
   tally(1, c.correct ? 1 : 0);
@@ -75,15 +76,16 @@ function check() {
   settle();
   if (env.local) localAnswer(c);
   if (!c.correct && c.target.mode === 'practice') fetchProblem(id, skillState(id).level);
-  c.log = logAttempt({ at: new Date().toISOString(), skill: id, level: c.target.level, mode: c.target.mode, question: c.p.question, figure: c.p.figure || null, choices: c.p.choices, answer: c.p.answer, picked: c.picked, correct: c.correct, ms: c.ms, hints: c.hints, reason: null, note: '' });
+  c.log = logAttempt({ at: new Date().toISOString(), skill: id, level: c.target.level, mode: c.target.mode, question: c.p.question, figure: c.p.figure || null, kind: isTyped(c.p) ? 'typed' : 'choice', choices: c.p.choices, answer: c.p.answer, picked: c.picked, correct: c.correct, ms: c.ms, hints: c.hints, reason: null, note: '' });
   render();
 }
 function checkRetry() {              // another go at a missed question; stats and level keep the first answer
   const c = cur;
-  if (!c || !c.retrying || c.pick2 == null) return;
+  if (!c || !c.retrying || blankAnswer(c.pick2)) return;
+  if (isTyped(c.p)) c.pick2 = String(c.pick2).trim().slice(0, 40);
   c.fresh = true;
   if (env.local) localRetry(c, c.pick2);
-  if (c.pick2 === c.p.answer) { c.fixed = true; repoint(c); saveState(); }
+  if (isRight(c.p, c.pick2)) { c.pick2Last = c.pick2; c.fixed = true; repoint(c); saveState(); }
   else c.missed = (c.missed || []).concat(c.pick2);
   c.retrying = false; c.pick2 = null;
   if (c.log) c.log.then(ref => ref && ref.update({ retries: (c.missed || []).length + (c.fixed ? 1 : 0), fixed: !!c.fixed })).catch(() => {});

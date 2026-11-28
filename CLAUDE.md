@@ -1,6 +1,6 @@
 # PuzzlePeak (Math Contest Trainer)
 
-A practice app for a grade 5-6 student preparing for Math Kangaroo, the International Math Contest (IMC) and the CREST Mathematics Olympiad (CMO). It runs as a single page hosted inside Claude. Claude writes each problem, a second Claude call can check the answer (a setting, off by default), and the app adapts difficulty per skill.
+A practice app for a grade 5-6 student preparing for Math Kangaroo, MOEMS Division M and the RSM International Math Contest (IMC). It runs as a single page hosted inside Claude. Claude writes each problem, a second Claude call can check the answer (a setting, off by default), and the app adapts difficulty per skill.
 
 ## Files
 
@@ -18,9 +18,10 @@ A practice app for a grade 5-6 student preparing for Math Kangaroo, the Internat
 
 ## Rules
 
-- **No copied contest problems.** The Kangaroo and CREST style guides were written in our own words from a purchased, copyrighted problem book and a copyrighted sample paper. Never put those sources, their problems, or close paraphrases of them into this repo or into any prompt. Example problems must be original.
+- **No copied contest problems.** The style guides were written in our own words. The Kangaroo one came from a purchased, copyrighted problem book; MOEMS and IMC from the owner's description and sample papers that are also copyrighted. Never put those sources, their problems, or close paraphrases of them into this repo or into any prompt. Example problems must be original.
 - **The answer check is optional and off by default, by the owner's decision.** When `verify` is on in learner state (Parents tab), `makeProblem` has a second independent call solve each draft and discards it on a mismatch. When it is off, drafts are shown as written, each problem is marked `checked: false`, and the tutor is told the key is unchecked. Never tell the student an answer was checked when it was not. `cleanProblem` always validates the draft's structure.
 - **Figures are data, drawn by code.** The generator returns a figure spec (`grid`, `shape`, `bars`, `table`, `clock`). `validFigure` checks it, `figureEl` draws it, and `figText` gives the same data to the answer check and the tutor. Never render model-written SVG or HTML.
+- **Two kinds of answer.** Kangaroo is multiple choice: `p.answer` is the right choice's position. MOEMS and IMC are typed: `p.kind` is `'typed'`, `p.answer` is the key as text and `p.accepted` lists the forms that count. Mark with `isRight` (src/js/03c-answers.js). Its `typedMatches` is the same rule as `server/app/rules/answers.py`; change both together.
 - **Model and learner text goes in with `textContent`.** The `h()` helper does this. Do not use `innerHTML` for generated or typed text.
 - **The tutor must not reveal an answer before the student has tried.** Keep that rule in `tutorRules`.
 - **Leveling stays in plain code.** `applyResult` and `pickNext` decide levels and the next skill. Claude is used for writing, checking and tutoring only.
@@ -56,7 +57,8 @@ A Python backend for the owner's Mac: Postgres 17, and later the agents. See `se
 - Skill ids are `topic.name`. Skills added by a parent in the app get `custom.<id>` and live in learner state, not in this file.
 - `levels` holds anchors for levels 1, 3 and 5. Levels 2 and 4 are interpolated by the generator.
 - `figures` lists the figure types a skill may use. Leave it out for text-only skills.
-- A contest entry may carry `short` (display name), `choices` (4 or 5 answer choices), `style` (rules, tiers with levels, original examples) and `paper` (minutes, unit, sections) for mock tests. A contest without a `paper` borrows Kangaroo's.
+- A contest entry may carry `short` (display name), `choices` (4 or 5 answer choices), `answer: "typed"` (answered by writing a number, not by choosing), `grades` (a separate paper per grade, picked on the mock test page), `style` (rules, tiers with levels, original examples; a typed contest's examples have `answer_text` instead of choices) and `paper` (minutes, unit, note, sections) for mock tests. A contest without a `paper` borrows Kangaroo's.
+- MOEMS replaced the CREST entry, whose key was `olympiad`. The page moves a saved `olympiad` choice to `moems` when it loads.
 - `extra: true` marks a skill that is practised but is not in the contest's own syllabus, so mock tests leave it out.
 - To add a contest: add it under `contests`, tag existing skills that overlap, and add new skills for the rest. `build.py` rejects unknown prerequisite ids.
 

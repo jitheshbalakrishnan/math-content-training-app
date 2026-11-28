@@ -1,14 +1,14 @@
 /* ---------- tutor ---------- */
 function tutorRules(c) {
   const p = c.p;
-  const status = !c.checked ? 'He has NOT answered yet. Never reveal the answer or which choice is right.'
-    : c.correct ? 'He answered ' + LETTERS[c.picked] + ', which is correct.' + (c.reason === 'guess' ? ' He says he guessed.' : '')
-    : 'He answered ' + LETTERS[c.picked] + ' ("' + p.choices[c.picked] + '"), which is wrong.' + ((c.missed || []).length ? ' He tried again and also missed with ' + c.missed.map(i => LETTERS[i]).join(', ') + '.' : '') + (c.fixed ? ' He then got it right on another try.' : '') + (c.reason ? ' He says: ' + REASON_TEXT[c.reason] + '.' : '') + (c.note ? ' His note: "' + c.note + '"' : '');
+  const status = !c.checked ? 'He has NOT answered yet. Never reveal the answer' + (isTyped(p) ? '.' : ' or which choice is right.')
+    : c.correct ? 'He answered ' + answerText(p, c.picked) + ', which is correct.' + (c.reason === 'guess' ? ' He says he guessed.' : '')
+    : 'He answered ' + answerText(p, c.picked) + ', which is wrong.' + ((c.missed || []).length ? ' He tried again and also missed with ' + c.missed.map(a => answerText(p, a)).join(', ') + '.' : '') + (c.fixed ? ' He then got it right on another try.' : '') + (c.reason ? ' He says: ' + REASON_TEXT[c.reason] + '.' : '') + (c.note ? ' His note: "' + c.note + '"' : '');
   return [
     'You are a patient math tutor for a grade 5-6 student practicing for math contests. Follow these rules in every reply.',
     '- Use simple words. Keep each reply under 80 words. Ask one question or give one step at a time.',
     '- Guide with questions and the smallest hint that unblocks him. First find out what he was thinking.',
-    '- Do not state the final answer or the correct letter unless he has already answered the problem and either asks to see it or has made two real attempts in this chat.',
+    '- Do not state the final answer' + (isTyped(p) ? '' : ' or the correct letter') + ' unless he has already answered the problem and either asks to see it or has made two real attempts in this chat.',
     '- If an explanation does not land, try a different one: smaller numbers, a picture described in words, or a real-life version.',
     '- Be encouraging and honest. Never tell him a wrong step is right.',
     p.checked ? '- The verified answer and solution below are the ground truth. Never give a different answer.'
@@ -18,8 +18,9 @@ function tutorRules(c) {
     'Skill: ' + SK[c.target.skill].name + ', level ' + c.target.level + ' of 5.',
     'Problem: ' + p.question,
     p.figure ? 'The figure he sees: ' + figText(p.figure) : '',
-    'Choices: ' + p.choices.map((x, i) => LETTERS[i] + ') ' + (p.choice_figures ? figText(p.choice_figures[i]) : x)).join('; '),
-    (p.checked ? 'Verified answer: ' : 'Answer key (not double-checked): ') + LETTERS[p.answer] + ') ' + p.choices[p.answer],
+    isTyped(p) ? 'He types his answer as a number; there are no choices. Equal forms such as 1/2 and 0.5 count as the same answer.'
+      : 'Choices: ' + p.choices.map((x, i) => LETTERS[i] + ') ' + (p.choice_figures ? figText(p.choice_figures[i]) : x)).join('; '),
+    (p.checked ? 'Verified answer: ' : 'Answer key (not double-checked): ') + keyText(p),
     (p.checked ? 'Verified solution: ' : 'Solution from the answer key (not double-checked): ') + p.solution,
     'Status: ' + status,
   ].filter(Boolean).join('\n');

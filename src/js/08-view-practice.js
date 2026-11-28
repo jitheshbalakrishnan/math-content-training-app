@@ -89,29 +89,29 @@ function viewPracticeBody() {
   const missed = c.checked && !c.correct ? [c.picked].concat(c.missed || []) : [];     // every choice he has tried and got wrong
   const showRight = c.checked && (c.correct || c.revealed || c.fixed);
   const open = !c.checked || c.retrying;
-  const canRetry = c.checked && !c.correct && !c.fixed && !c.revealed && !c.retrying && missed.length < p.choices.length - 1;
-  const choices = h('div', { role: 'group', 'aria-label': 'Answer choices' }, p.choices.map((txt, i) => {
+  const canRetry = c.checked && !c.correct && !c.fixed && !c.revealed && !c.retrying && missed.length < (isTyped(p) ? 3 : p.choices.length - 1);
+  const choices = isTyped(p) ? typedPractice(c, missed, showRight, open, fresh) : h('div', { role: 'group', 'aria-label': 'Answer choices' }, p.choices.map((txt, i) => {
     const right = showRight && i === p.answer, wrong = missed.includes(i);
     return h('button', { class: 'choice' + (p.choice_figures ? ' pic' : '') + (right ? ' right' : wrong ? ' wrong' : '') + (fresh && wrong && i === missed[missed.length - 1] ? ' shake' : ''), type: 'button', disabled: !open || wrong, 'aria-pressed': open && (c.retrying ? c.pick2 : c.picked) === i ? 'true' : 'false', onclick: () => { if (c.retrying) c.pick2 = i; else c.picked = i; render(); } },
       h('b', null, LETTERS[i]), h('span', null, p.choice_figures ? figureEl(p.choice_figures[i], true) : txt), right ? h('em', null, 'Correct') : wrong ? h('em', null, missed.length > 1 ? 'Tried' : 'Your answer') : null);
   }));
   const out = [progressLine(c, t), meta];
   if (placedNote && t.mode !== 'placement') out.push(h('p', { class: 'notice' }, 'Placement done. From here each skill adjusts on its own.'));
-  out.push(h('div', null, h('p', { class: 'question' }, p.question), canSpeak ? h('button', { class: 'say', type: 'button', onclick: () => speak(p.question + '. ' + p.choices.map((x, i) => LETTERS[i] + ': ' + x).join('. ')) }, 'Read this aloud') : null));
+  out.push(h('div', null, h('p', { class: 'question' }, p.question), canSpeak ? h('button', { class: 'say', type: 'button', onclick: () => speak(p.question + (isTyped(p) ? '' : '. ' + p.choices.map((x, i) => LETTERS[i] + ': ' + x).join('. '))) }, 'Read this aloud') : null));
   if (p.figure) out.push(figureEl(p.figure));
   out.push(choices);
   for (let i = 0; i < c.hints; i++) out.push(h('p', { class: 'hint' }, 'Hint ' + (i + 1) + ': ' + p.hints[i]));
   if (!c.checked) {
     out.push(h('div', { class: 'row' },
-      h('button', { class: 'btn primary', type: 'button', disabled: c.picked == null, onclick: check }, 'Check answer'),
+      h('button', { class: 'btn primary', type: 'button', id: 'check-btn', disabled: blankAnswer(c.picked), onclick: check }, 'Check answer'),
       c.hints < p.hints.length ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { c.hints++; render(); } }, c.hints ? 'Another hint' : 'Show a hint') : null));
   } else {
     const moved = st.level - c.before.level;
     out.push(h('hr'));
-    out.push(h('p', { class: 'verdict ' + (c.correct || c.fixed ? 'good' : 'bad') + (fresh ? ' pop' : '') }, c.correct ? 'Correct' : c.fixed ? 'Correct on try ' + (missed.length + 1) : c.retrying ? 'Pick another answer' : 'Not this one', fresh && (c.correct || c.fixed) ? burst() : null));
+    out.push(h('p', { class: 'verdict ' + (c.correct || c.fixed ? 'good' : 'bad') + (fresh ? ' pop' : '') }, c.correct ? 'Correct' : c.fixed ? 'Correct on try ' + (missed.length + 1) : c.retrying ? (isTyped(p) ? 'Try another answer' : 'Pick another answer') : 'Not this one', fresh && (c.correct || c.fixed) ? burst() : null));
     if (c.retrying) {                 // a second go at the same question; the first answer is the one that counts for his level
       out.push(h('div', { class: 'row' },
-        h('button', { class: 'btn primary', type: 'button', disabled: c.pick2 == null, onclick: checkRetry }, 'Check answer'),
+        h('button', { class: 'btn primary', type: 'button', id: 'check-btn', disabled: blankAnswer(c.pick2), onclick: checkRetry }, 'Check answer'),
         h('button', { class: 'btn quiet', type: 'button', onclick: () => { c.retrying = false; c.pick2 = null; render(); } }, 'Stop trying')));
       out.push(chatBlock(c));
       return [h('div', { class: 'sheet' }, out)];
@@ -128,8 +128,8 @@ function viewPracticeBody() {
         h('div', { class: 'row' }, REASONS.map(([k, label]) => h('button', { class: 'btn quiet', type: 'button', 'aria-pressed': c.reason === k ? 'true' : 'false', onclick: () => setFeedback({ reason: k }) }, label))),
         h('div', { class: 'row' }, h('input', { type: 'text', id: 'note', value: c.note, placeholder: 'Anything else? (optional)', 'aria-label': 'What was hard about it', onchange: ev => setFeedback({ note: ev.target.value.slice(0, 300) }) }))));
       out.push(h('div', { class: 'row' },
-        canRetry ? h('button', { class: 'btn', type: 'button', onclick: () => { c.retrying = true; c.pick2 = null; render(); } }, 'Try this one again') : null,
-        h('button', { class: 'btn', type: 'button', disabled: c.busy, onclick: () => { c.chatOpen = true; render(); tutorSend('I picked ' + LETTERS[c.picked] + ' and it was wrong.' + (c.reason ? ' ' + REASON_TEXT[c.reason] + '.' : '') + ' Help me work it out, one step at a time.', true); } }, 'Work through it with the tutor'),
+        canRetry ? h('button', { class: 'btn', type: 'button', onclick: () => { c.retrying = true; c.pick2 = null; render(); const box = $('typed-answer'); if (box) box.focus(); } }, 'Try this one again') : null,
+        h('button', { class: 'btn', type: 'button', disabled: c.busy, onclick: () => { c.chatOpen = true; render(); tutorSend((isTyped(p) ? 'I answered ' + String(c.picked).trim() : 'I picked ' + LETTERS[c.picked]) + ' and it was wrong.' + (c.reason ? ' ' + REASON_TEXT[c.reason] + '.' : '') + ' Help me work it out, one step at a time.', true); } }, 'Work through it with the tutor'),
         !c.revealed ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { c.revealed = true; render(); } }, 'Show the solution') : null));
     }
     if (c.revealed) out.push(h('p', { class: 'solution' }, p.solution));
@@ -140,3 +140,19 @@ function viewPracticeBody() {
   return [h('div', { class: 'sheet' }, out)];
 }
 
+function answerBox(value, onInput, onEnter, disabled) {   // where he types a number; the page is not redrawn while he types
+  const box = h('input', { type: 'text', id: 'typed-answer', value: value || '', maxlength: 40, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', enterkeyhint: 'done', disabled,
+    oninput: ev => onInput(ev.target.value), onkeydown: ev => { if (ev.key === 'Enter' && onEnter) { ev.preventDefault(); onEnter(); } } });
+  return h('div', { class: 'typed' }, h('label', { for: 'typed-answer' }, 'Your answer'), box);
+}
+function triedLine(text, right, label) {
+  return h('div', { class: 'tried ' + (right ? 'right' : 'wrong') }, h('span', null, text), h('em', null, label));
+}
+function typedPractice(c, missed, showRight, open, fresh) {   // the answer box, and every answer he has tried
+  const p = c.p, set = v => { if (c.retrying) c.pick2 = v; else c.picked = v; const b = $('check-btn'); if (b) b.disabled = blankAnswer(v); };
+  return h('div', null,
+    missed.map((a, i) => { const el = triedLine(String(a), false, missed.length > 1 ? 'Tried' : 'Your answer'); if (fresh && i === missed.length - 1) el.classList.add('shake'); return el; }),
+    c.checked && (c.correct || c.fixed) ? triedLine(String(c.fixed ? c.pick2Last : c.picked), true, 'Correct') : null,
+    showRight && !c.correct && !c.fixed ? triedLine(p.answer, true, 'Answer') : null,
+    open ? answerBox(c.retrying ? c.pick2 : c.picked, set, c.retrying ? checkRetry : check) : null);
+}

@@ -149,15 +149,15 @@ const FIG_FORMAT = {
   table: 'table: {"type":"table","header":["Day","Cups sold"],"rows":[["Mon","4"],["Tue","7"]]}. At most 6 columns and 8 rows.',
   clock: 'clock: {"type":"clock","hour":3,"minute":40}. An analog clock face.',
 };
-function figurePrompt(sk, n) {
-  const pics = sk.figures.filter(t => PICTURE_CHOICES.includes(t));
+function figurePrompt(sk, n, typed) {
+  const pics = typed ? [] : sk.figures.filter(t => PICTURE_CHOICES.includes(t));
   return [
     '- This skill is visual. Include a figure whenever it makes the problem more natural, which is most of the time. The student sees the figure drawn by code from your data, so the data must be exact and complete.',
     '- Allowed figure types and their formats:',
     ...sk.figures.map(t => '  ' + FIG_FORMAT[t]),
     '- Put the figure in "figure" and call it "the figure" in the question. Do not repeat in words what the figure shows, and never let the figure state the answer.',
-    pics.length ? '- If the answer choices are pictures, put ' + n + ' ' + pics.join(' or ') + ' figures in "choice_figures" and set "choices" to ' + JSON.stringify([...LETTERS.slice(0, n)].map(l => 'Figure ' + l)) + '. Otherwise set "choice_figures" to null.' : '- Set "choice_figures" to null.',
+    typed ? '' : pics.length ? '- If the answer choices are pictures, put ' + n + ' ' + pics.join(' or ') + ' figures in "choice_figures" and set "choices" to ' + JSON.stringify([...LETTERS.slice(0, n)].map(l => 'Figure ' + l)) + '. Otherwise set "choice_figures" to null.' : '- Set "choice_figures" to null.',
     '- If the problem needs no picture, set "figure" to null and make it solvable from the text alone.',
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
