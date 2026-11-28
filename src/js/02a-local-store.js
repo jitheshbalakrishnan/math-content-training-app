@@ -1,7 +1,7 @@
 /* ---------- served from the home computer: progress lives in its database ----------
    The server marks every answer, sets levels and keeps points; the page shows its own copy at once
    and takes the server's on the reply. Mock tests run on the server's clock. */
-const LOCAL = { child: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
+const LOCAL = { child: null, kids: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
 async function api(method, path, body, keepalive) {   // keepalive: still sent if the page is closing
   let r;
   try {
@@ -13,9 +13,7 @@ async function api(method, path, body, keepalive) {   // keepalive: still sent i
 }
 const fromServerSkill = s => ({ level: s.level, up: s.up, down: s.down, n: s.attempts, ok: s.correct, reasons: s.reasons || {}, recent: s.recent || [] });
 async function loadLocalState() {   // his saved progress from the database, in the page's own shape
-  const kids = await api('GET', '/api/children');
-  if (!kids.length) return null;
-  const id = LOCAL.child = kids[0].id;                    // the first child, until there is a picker
+  const id = LOCAL.child;                                 // picked in 12c-child-picker.js
   const [sum, days, custom, mocks] = await Promise.all([api('GET', '/api/children/' + id), api('GET', '/api/children/' + id + '/days'),
     api('GET', '/api/children/' + id + '/topics'), api('GET', '/api/children/' + id + '/mocks')]);
   env.childName = sum.first_name || '';
@@ -39,11 +37,14 @@ function localNotice(e) {
 }
 function queueChildSave() {          // settings and the placement, sent a moment after the last change
   clearTimeout(LOCAL.timer);
-  LOCAL.timer = setTimeout(() => {
-    const g = goals(), body = { contest: S.contest, focus: S.focus, daily_goal: g.day, weekly_goal: g.week, placement: S.placement,
-      settings: { tier: S.tier, verify: !!S.verify, planned: S.planned, retry: S.retry, last: S.last, grade: S.grade || null } };
-    LOCAL.chain = LOCAL.chain.then(() => api('PATCH', '/api/children/' + LOCAL.child, body)).catch(localNotice);
-  }, 300);
+  LOCAL.timer = setTimeout(sendChildSave, 300);
+}
+function sendChildSave() {
+  LOCAL.timer = null;
+  const g = goals(), body = { contest: S.contest, focus: S.focus, daily_goal: g.day, weekly_goal: g.week, placement: S.placement,
+    settings: { tier: S.tier, verify: !!S.verify, planned: S.planned, retry: S.retry, last: S.last, grade: S.grade || null } };
+  const child = LOCAL.child;
+  LOCAL.chain = LOCAL.chain.then(() => api('PATCH', '/api/children/' + child, body)).catch(localNotice);
 }
 function localAnswer(c) {            // store the problem, then the answer; the reply's level and points are the real ones
   const p = c.p, t = c.target;

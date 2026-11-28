@@ -1,4 +1,6 @@
 function render() {
+  document.querySelector('.book').classList.toggle('picking', !!env.picking);
+  if (env.picking) { $('view').replaceChildren(...viewPicker()); return; }       // who's practicing? (12c-child-picker.js)
   const route = ['practice', 'progress', 'parents', 'mock', 'score'].find(r => location.hash === '#' + r) || 'home';
   for (const r of ['home', 'practice', 'mock', 'score', 'progress', 'parents']) { const a = $('tab-' + r); if (r === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   $('view').replaceChildren(...(route === 'progress' ? viewProgress() : route === 'parents' ? viewParents() : route === 'mock' ? viewMock() : route === 'score' ? viewScore() : route === 'home' ? viewHome() : viewPractice()));
@@ -13,12 +15,18 @@ async function boot() {
   const use = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
   const [sample, db, user] = await Promise.all([use('sample'), use('db'), use('user')]);
   env.sample = sample;
-  if (!sample && await findLocalServer()) { env.sample = localSample(); env.local = true; env.childName = await localChildName(); }
+  if (!sample && await findLocalServer()) { env.sample = localSample(); env.local = true; }
   if (db && user) { try { const id = await user.id(); if (id) { env.db = db; env.base = 'data/users/' + id; } } catch (e) {} }
   let saved = null;
   if (env.local) {
-    try { saved = await loadLocalState(); } catch (e) { saved = null; }
-    if (!saved) { LOCAL.child = null; showNotice('No child is set up in the database yet, so progress is kept in this browser.'); }
+    const kids = await api('GET', '/api/children').catch(() => null);
+    if (kids) {
+      LOCAL.kids = kids;
+      LOCAL.child = chosenChild(kids);
+      if (LOCAL.child == null) { env.ready = true; env.picking = true; render(); return; }   // boot again once a child is picked
+      try { saved = await loadLocalState(); } catch (e) { saved = null; }
+    }
+    if (!saved) { LOCAL.child = null; showNotice("Couldn't load progress from the home computer, so for now it is kept in this browser."); }
   }
   if (!saved) saved = await loadState();
   if (saved && saved.v === 1) S = Object.assign(newState(), saved);
