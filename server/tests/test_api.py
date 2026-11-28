@@ -392,20 +392,20 @@ def test_another_device_needs_the_secret_link(api, monkeypatch):
     monkeypatch.setattr(main, "APP_TOKEN", "s3cret")
     assert api.get("/").status_code == 200                          # the page itself is fine
     r = api.post("/api/claude", json={"agent": "tutor", "messages": [{"role": "user", "content": "x"}]})
-    assert r.status_code == 403 and r.json()["code"] == "not_allowed"
-    assert api.get("/api/children").status_code == 403
+    assert r.status_code == 401 and r.json()["code"] == "sign_in"
+    assert api.get("/api/children").status_code == 401
     assert api.get("/?token=wrong", follow_redirects=False).status_code == 403
     r = api.get("/?token=s3cret", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/" and "httponly" in r.headers["set-cookie"].lower()
     assert api.get("/api/children").status_code == 200              # the cookie is kept by the client
 
 
-def test_without_a_secret_other_devices_cannot_use_the_api(api, monkeypatch):
+def test_without_a_secret_other_devices_must_sign_in(api, monkeypatch):
     from app import access, main
     monkeypatch.setattr(access, "LOOPBACK", set())
     monkeypatch.setattr(main, "APP_TOKEN", "")
     r = api.get("/api/children")
-    assert r.status_code == 403 and "APP_TOKEN" in r.json()["detail"]
+    assert r.status_code == 401 and r.json()["code"] == "sign_in"       # they can still sign in by email
     assert api.get("/?token=", follow_redirects=False).status_code == 403
 
 
@@ -439,3 +439,110 @@ def test_the_page_saves_its_settings_on_the_child(api):
     r = api.patch(f"/api/children/{cid}", json=body).json()
     assert (r["settings"]["planned"], r["placement"]["i"], r["focus"]) == ("number.decimals", 1, "number")
     assert api.patch(f"/api/children/{cid}", json={"settings": {"x": "y" * 30_000}}).status_code == 422
+
+
+# ---------- signing in with an emailed code ----------
+
+@pytest.fixture()
+def away(api, monkeypatch):
+    """A phone that is not this Mac and has no home secret, plus the codes 'emailed' to it."""
+    from fastapi.testclient import TestClient
+
+    from app import mail
+    from app.main import app
+    sent = {}
+    monkeypatch.setattr(mail, "send_code", lambda to, code: sent.__setitem__(to, code))
+    with TestClient(app, client=("203.0.113.9", 50000)) as phone:
+        phone.sent = sent
+        yield phone
+
+
+def allow(email, family):
+    from app.db import Session
+    from app.models import Family, FamilyEmail
+    with Session() as db:
+        fam = db.query(Family).filter_by(name=family).first() or Family(name=family)
+        db.add(fam)
+        db.flush()
+        db.add(FamilyEmail(email=email, family_id=fam.id))
+        db.commit()
+        return fam.id
+
+
+def sign_in_as(phone, email):
+    assert phone.post("/api/auth/start", json={"email": email}).status_code == 200
+    r = phone.post("/api/auth/verify", json={"email": email, "code": phone.sent[email.strip().lower()]})
+    assert r.status_code == 200, r.text
+
+
+def test_a_phone_must_sign_in_and_then_sees_only_its_family(api, away):
+    sam = child(api, "Sam")                                     # the Mac adds to the first family
+    with_lees = allow("lee@example.com", "The Lees")
+    allow("jay@example.com", "Family")
+    assert away.get("/api/children").json()["code"] == "sign_in"
+    assert away.get(f"/api/children/{sam}").status_code == 401
+    assert away.get("/api/auth/me").json()["signed_in"] is False
+
+    sign_in_as(away, " Lee@Example.com")
+    assert away.get("/api/auth/me").json() == {"signed_in": True, "email": "lee@example.com", "every_family": False}
+    assert away.get("/api/children").json() == []
+    r = away.post("/api/children", json={"first_name": "Mia", "family_id": 1})   # cannot add to another family
+    assert r.status_code == 201 and r.json()["family_id"] == with_lees
+    for path in (f"/api/children/{sam}", f"/api/children/{sam}/days", f"/api/children/{sam}/mocks"):
+        assert away.get(path).status_code == 404
+    assert away.patch(f"/api/children/{sam}", json={"daily_goal": 3}).status_code == 404
+    assert away.get(f"/api/children/{r.json()['id']}").status_code == 200
+    assert [k["first_name"] for k in api.get("/api/children").json()] == ["Sam", "Mia"]     # the Mac sees everyone
+
+
+def test_codes_work_once_and_wrong_ones_are_counted(api, away):
+    allow("jay@example.com", "Family")
+    away.post("/api/auth/start", json={"email": "jay@example.com"})
+    code = away.sent["jay@example.com"]
+    wrong = "000000" if code != "000000" else "111111"
+    r = away.post("/api/auth/verify", json={"email": "jay@example.com", "code": wrong})
+    assert r.status_code == 400 and "isn't right" in r.json()["detail"]
+    for _ in range(4):
+        away.post("/api/auth/verify", json={"email": "jay@example.com", "code": wrong})
+    assert "run out" in away.post("/api/auth/verify", json={"email": "jay@example.com", "code": code}).json()["detail"]
+
+    away.post("/api/auth/start", json={"email": "jay@example.com"})          # a new code replaces it
+    code = away.sent["jay@example.com"]
+    assert away.post("/api/auth/verify", json={"email": "jay@example.com", "code": code[:3] + " " + code[3:]}).status_code == 200
+    away.cookies.clear()
+    assert away.post("/api/auth/verify", json={"email": "jay@example.com", "code": code}).status_code == 400
+
+
+def test_codes_run_out_and_cannot_be_asked_for_too_often(api, away):
+    allow("jay@example.com", "Family")
+    away.post("/api/auth/start", json={"email": "jay@example.com"})
+    api.clock.advance(minutes=11)
+    assert away.post("/api/auth/verify", json={"email": "jay@example.com", "code": away.sent["jay@example.com"]}).status_code == 400
+    away.post("/api/auth/start", json={"email": "jay@example.com"})
+    away.post("/api/auth/start", json={"email": "jay@example.com"})
+    assert away.post("/api/auth/start", json={"email": "jay@example.com"}).status_code == 429
+    api.clock.advance(minutes=16)
+    assert away.post("/api/auth/start", json={"email": "jay@example.com"}).status_code == 200
+
+
+def test_an_email_not_on_the_list_gets_the_same_reply_and_no_code(api, away):
+    r = away.post("/api/auth/start", json={"email": "stranger@example.com"})
+    assert r.status_code == 200 and r.json() == {"ok": True} and away.sent == {}
+    assert away.post("/api/auth/start", json={"email": "not an email"}).status_code == 422
+
+
+def test_signing_out_and_removing_an_email_end_the_session(api, away):
+    allow("jay@example.com", "Family")
+    sign_in_as(away, "jay@example.com")
+    assert away.post("/api/auth/sign-out").status_code == 200
+    away.cookies.clear()                                       # what the browser does with the cleared cookie
+    assert away.get("/api/children").status_code == 401
+
+    sign_in_as(away, "jay@example.com")
+    assert away.get("/api/children").status_code == 200
+    from app.db import Session
+    from app.models import FamilyEmail
+    with Session() as db:
+        db.delete(db.get(FamilyEmail, "jay@example.com"))
+        db.commit()
+    assert away.get("/api/children").status_code == 401

@@ -36,11 +36,36 @@ uv run uvicorn app.main:app --port 8000
 
 Then open http://localhost:8000 for the app, or http://localhost:8000/docs to see and try every route. Only this Mac can reach it.
 
-To use it on a phone or tablet at home: put a long random secret in `.env` as `APP_TOKEN`
-(for example the output of `openssl rand -hex 16`), start the server with `--host 0.0.0.0`, and
-open `http://<this Mac's address>:8000/?token=<APP_TOKEN>` once on that device. The browser
-keeps a cookie, so after that the plain address works. Without the secret, other devices can
-open the page but cannot use the API, so they cannot spend your Claude key or see progress.
+### Other devices: sign in with an emailed code
+
+Start the server with `--host 0.0.0.0` to use it from a phone or tablet. There, a grown-up signs
+in once: they type their email, the server emails a 6-digit code (it works once, for 10 minutes),
+and the browser stays signed in for 90 days. There are no passwords. A signed-in grown-up sees
+only their own family's children; this Mac always sees every family.
+
+Only emails on the list can sign in. Each one belongs to one family:
+
+```bash
+uv run python scripts/allow_email.py list
+uv run python scripts/allow_email.py add you@gmail.com                       # the only family there is
+uv run python scripts/allow_email.py add friend@example.com --new-family "The Lees"
+uv run python scripts/allow_email.py remove friend@example.com               # also signs them out
+```
+
+To send the code from your Gmail, turn on 2-Step Verification, make an app password (Google
+Account > Security > App passwords), and put both in `.env`:
+
+```
+SMTP_USER=you@gmail.com
+SMTP_PASSWORD=abcd efgh ijkl mnop
+```
+
+Without `SMTP_USER`, the code is printed in the server's terminal instead, which is handy for
+trying sign-in before email is set up.
+
+A device at home can skip signing in with the older secret link: put a long random secret in
+`.env` as `APP_TOKEN` (for example `openssl rand -hex 16`) and open
+`http://<this Mac's address>:8000/?token=<APP_TOKEN>` once. That device then sees every family.
 
 Optional settings in `.env`: `APP_TIMEZONE` (default `America/New_York`, used for daily counts
 and streaks) and `CORS_ORIGINS` (comma-separated, for a page served from another address).
@@ -49,7 +74,8 @@ and streaks) and `CORS_ORIGINS` (comma-separated, for a page served from another
 
 | Route | For |
 |---|---|
-| `GET /api/children`, `POST /api/children` | The "who's practicing?" list; add a child |
+| `POST /api/auth/start`, `/verify`, `/sign-out`, `GET /api/auth/me` | Sign in with an emailed code, sign out, who is signed in |
+| `GET /api/children`, `POST /api/children` | The "who's practicing?" list (a signed-in grown-up sees their own family); add a child |
 | `GET /api/children/{id}` | Home and progress in one call: skills, today, week, streak, points, best test, open practice set, live test |
 | `PATCH /api/children/{id}` | Contest, focus, goals, grade, settings |
 | `POST /api/problems` | Store a written problem; its key is checked |
@@ -83,6 +109,9 @@ It runs in one transaction and does nothing if that child is already there.
 | `app/main.py` | The API routes |
 | `app/service.py` | What each route does |
 | `app/rules/` | Leveling, marking, the mock test clock, days and streaks: plain Python |
+| `app/access.py` | Who may call the API: this Mac, a device with `APP_TOKEN`, or a signed-in family |
+| `app/sign_in.py`, `app/mail.py` | Emailed sign-in codes and sessions; sending the code through Gmail |
+| `scripts/allow_email.py` | Who may sign in, and which family each email sees |
 | `app/agents/claude.py` | One Claude call for an agent, with your key |
 | `app/models.py` | The tables, as SQLAlchemy models |
 | `app/points.py` | The reward points rule |

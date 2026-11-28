@@ -1,5 +1,6 @@
 function render() {
-  document.querySelector('.book').classList.toggle('picking', !!env.picking);
+  document.querySelector('.book').classList.toggle('gate', !!(env.signingIn || env.picking));
+  if (env.signingIn) { $('view').replaceChildren(...viewSignIn()); return; }      // another device signs in first (12d-sign-in.js)
   if (env.picking) { $('view').replaceChildren(...viewPicker()); return; }       // who's practicing? (12c-child-picker.js)
   const route = ['practice', 'progress', 'parents', 'mock', 'score'].find(r => location.hash === '#' + r) || 'home';
   for (const r of ['home', 'practice', 'mock', 'score', 'progress', 'parents']) { const a = $('tab-' + r); if (r === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
@@ -19,10 +20,13 @@ async function boot() {
   if (db && user) { try { const id = await user.id(); if (id) { env.db = db; env.base = 'data/users/' + id; } } catch (e) {} }
   let saved = null;
   if (env.local) {
-    const kids = await api('GET', '/api/children').catch(() => null);
+    let kids = null;
+    [kids, LOCAL.me] = await Promise.all([api('GET', '/api/children').catch(e => e), api('GET', '/api/auth/me').catch(() => null)]);
+    if (kids && kids.code === 'sign_in') { env.ready = true; env.signingIn = true; render(); return; }   // boot again once signed in
+    if (!Array.isArray(kids)) kids = null;
     if (kids) {
       LOCAL.kids = kids;
-      LOCAL.child = chosenChild(kids);
+      LOCAL.child = LOCAL.picked = chosenChild(kids);
       if (LOCAL.child == null) { env.ready = true; env.picking = true; render(); return; }   // boot again once a child is picked
       try { saved = await loadLocalState(); } catch (e) { saved = null; }
     }

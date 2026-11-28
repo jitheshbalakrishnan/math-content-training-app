@@ -19,7 +19,7 @@ let confirmFinish = false;
 function saveMock() {                // a test in progress survives a reload; the clock keeps running, as in a real test
   const keep = mock && mock.phase !== 'prep' ? clone({ v: 1, phase: mock.phase, size: mock.size, kind: mock.kind || 'choice', grade: mock.grade || null, answers: mock.answers, at: mock.at, started: mock.started, endsAt: mock.endsAt, usedSecs: mock.usedSecs || 0, unit: mock.unit || 'point',
     items: mock.items.map(it => ({ skill: it.skill, level: it.level, points: it.points, label: it.label, p: it.p })) }) : null;
-  try { if (keep) localStorage.setItem(LS_MOCK, JSON.stringify(keep)); else localStorage.removeItem(LS_MOCK); } catch (e) {}
+  try { if (keep) localStorage.setItem(lsKey(LS_MOCK), JSON.stringify(keep)); else localStorage.removeItem(lsKey(LS_MOCK)); } catch (e) {}
   if (keep && mock && mock.serverId) keep.serverId = mock.serverId;
   if (env.db && env.base) {
     const doc = env.db.collection(env.base).doc('mock');
@@ -29,7 +29,7 @@ function saveMock() {                // a test in progress survives a reload; th
 async function loadMock() {
   let m = null;
   if (env.db && env.base) { try { const snap = await env.db.collection(env.base).doc('mock').get(); if (snap.exists) m = clone(snap.data()); } catch (e) {} }     // a frozen document would silently refuse his answers
-  if (!m) { try { const raw = localStorage.getItem(LS_MOCK); m = raw ? JSON.parse(raw) : null; } catch (e) {} }
+  if (!m) { try { const raw = localStorage.getItem(lsKey(LS_MOCK)); m = raw ? JSON.parse(raw) : null; } catch (e) {} }
   const ok = m && m.v === 1 && (m.phase === 'run' || m.phase === 'done') && Array.isArray(m.items) && m.items.length && Array.isArray(m.answers)
     && m.items.every(it => it && it.p && typeof it.p.question === 'string' && (isTyped(it.p) ? typeof it.p.answer === 'string' && Array.isArray(it.p.accepted) : Array.isArray(it.p.choices)));
   return ok ? m : null;

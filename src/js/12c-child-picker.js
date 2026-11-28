@@ -45,7 +45,8 @@ function viewPicker() {
           k.first_name, k.grade ? h('span', { class: 'small muted' }, 'Grade ' + k.grade) : null)))
       : h('p', null, 'Add the first child to get started. Progress is saved on the home computer.'),
     back || kids.length ? h('div', { class: 'row' }, back,
-      kids.length && !addingChild ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { addingChild = true; render(); } }, 'Add a child') : null) : null);
+      kids.length && !addingChild ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { addingChild = true; render(); } }, 'Add a child') : null) : null,
+    signedInLine());
   if (kids.length && !addingChild) return [list];
   const form = h('form', { class: 'sheet', onsubmit: addChild },
     h('h3', null, 'Add a child'),
