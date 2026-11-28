@@ -24,8 +24,9 @@ a.btn{text-decoration:none;display:flex;align-items:center}
 .week i.on{background:var(--ink);border-color:var(--ink)}
 .week i.today{border-color:var(--margin)}
 .tag{font-size:.8rem;font-weight:700;background:var(--bad-bg);color:var(--bad);padding:1px 8px;margin-left:8px;white-space:nowrap}
-/* who's practicing? (on the home computer) */
-.book.picking nav,.book.picking .parents-link{display:none}
+/* signing in and who's practicing? (on the home computer) */
+.book.gate nav,.book.gate .parents-link{display:none}
+.code{font-family:var(--display);font-size:1.5rem;letter-spacing:.2em;max-width:10rem}
 .kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:12px}
 .btn.kid{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:1.25rem;min-height:72px;text-align:left}
 .btn.kid[aria-current="true"]{border-color:var(--pine);box-shadow:inset 4px 0 0 var(--pine)}

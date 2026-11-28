@@ -164,8 +164,9 @@ a.btn{text-decoration:none;display:flex;align-items:center}
 .week i.on{background:var(--ink);border-color:var(--ink)}
 .week i.today{border-color:var(--margin)}
 .tag{font-size:.8rem;font-weight:700;background:var(--bad-bg);color:var(--bad);padding:1px 8px;margin-left:8px;white-space:nowrap}
-/* who's practicing? (on the home computer) */
-.book.picking nav,.book.picking .parents-link{display:none}
+/* signing in and who's practicing? (on the home computer) */
+.book.gate nav,.book.gate .parents-link{display:none}
+.code{font-family:var(--display);font-size:1.5rem;letter-spacing:.2em;max-width:10rem}
 .kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:12px}
 .btn.kid{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:1.25rem;min-height:72px;text-align:left}
 .btn.kid[aria-current="true"]{border-color:var(--pine);box-shadow:inset 4px 0 0 var(--pine)}
@@ -348,7 +349,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 let S = null;                       // learner state (saved)
 let cur = null;                     // the problem on screen (not saved)
 let placedNote = false;
-const env = { ready: false, picking: false, sample: null, db: null, base: null, local: false, childName: '' };   // childName: from the database, when served locally   // local: served by the server on the home computer
+const env = { ready: false, picking: false, signingIn: false, sample: null, db: null, base: null, local: false, childName: '' };   // childName: from the database, when served locally   // local: served by the server on the home computer
 
 function newState() { return { v: 1, contest: null, placement: { queue: [], i: 0, done: false }, skills: {}, planned: null, retry: null, last: null, custom: [], focus: null, verify: false, mocks: [], tier: 'quick', grade: null, days: {}, goals: { day: 10, week: 50 }, name: '', points: 0, topicPts: {} }; }
 function skillState(id) { return S.skills[id] || (S.skills[id] = { level: 3, up: 0, down: 0, n: 0, ok: 0, reasons: {}, recent: [] }); }
@@ -369,6 +370,7 @@ function styleFor(sk, kind) {         // a contest style guide for this skill, f
 }
 function contestSkills() { return allSkills().filter(s => S.contest === 'both' || s.contests.includes(S.contest)); }
 
+const lsKey = base => env.local && LOCAL.picked ? base + ':child-' + LOCAL.picked : base;   // on the home computer each child has their own backup in this browser
 function showNotice(t) { const n = $('notice'); n.textContent = t; n.hidden = !t; }
 
 async function loadState() {
@@ -378,13 +380,13 @@ async function loadState() {
       if (snap.exists) return clone(snap.data());      // documents from the database are frozen; the app edits its state in place, so it needs its own copy
     } catch (e) { env.db = null; showNotice('Could not reach your saved progress. For now, progress is kept on this device only.'); }
   }
-  try { const raw = localStorage.getItem(LS); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  try { const raw = localStorage.getItem(lsKey(LS)); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
 }
 let saveChain = Promise.resolve();
 function saveState() {
   if (env.local && LOCAL.child) queueChildSave();         // levels and points are saved by the answer itself
   const copy = clone(S);
-  try { localStorage.setItem(LS, JSON.stringify(copy)); } catch (e) {}
+  try { localStorage.setItem(lsKey(LS), JSON.stringify(copy)); } catch (e) {}
   if (env.db && env.base) {
     saveChain = saveChain.then(() => env.db.collection(env.base).doc('state').set(copy))
       .catch(() => showNotice('Could not save to your account just now. Progress is kept on this device.'));
@@ -398,7 +400,7 @@ async function logAttempt(a) {
 /* ---------- served from the home computer: progress lives in its database ----------
    The server marks every answer, sets levels and keeps points; the page shows its own copy at once
    and takes the server's on the reply. Mock tests run on the server's clock. */
-const LOCAL = { child: null, kids: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
+const LOCAL = { child: null, picked: null, kids: null, me: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
 async function api(method, path, body, keepalive) {   // keepalive: still sent if the page is closing
   let r;
   try {
@@ -430,6 +432,7 @@ async function loadLocalState() {   // his saved progress from the database, in 
 }
 function localNotice(e) {
   showNotice(e && e.code === 'offline' ? "Can't reach the home computer, so this wasn't saved. Check that it is on."
+    : e && e.code === 'sign_in' ? 'This device was signed out, so this wasn\'t saved. Reload the page to sign in again.'
     : 'Something could not be saved on the home computer. Your last answer may not count.');
 }
 function queueChildSave() {          // settings and the placement, sent a moment after the last change
@@ -584,7 +587,7 @@ function mockFromServer(t) {         // a test on the server, in the page's shap
 async function localLoadMock(sum) {  // a test still running on the server, or the one he last left in this browser
   if (sum.live_mock && sum.live_mock.status === 'in_progress') return mockFromServer(await api('GET', '/api/children/' + LOCAL.child + '/mocks/' + sum.live_mock.id));
   let kept = null;
-  try { kept = JSON.parse(localStorage.getItem(LS_MOCK) || 'null'); } catch (e) {}
+  try { kept = JSON.parse(localStorage.getItem(lsKey(LS_MOCK)) || 'null'); } catch (e) {}
   if (!kept || !kept.serverId || kept.phase !== 'run') return null;
   const t = await api('GET', '/api/children/' + LOCAL.child + '/mocks/' + kept.serverId).catch(() => null);
   if (t && t.status === 'abandoned') showNotice('Your last test was left for more than two minutes, so it ended and was not scored.');
@@ -1791,7 +1794,7 @@ let confirmFinish = false;
 function saveMock() {                // a test in progress survives a reload; the clock keeps running, as in a real test
   const keep = mock && mock.phase !== 'prep' ? clone({ v: 1, phase: mock.phase, size: mock.size, kind: mock.kind || 'choice', grade: mock.grade || null, answers: mock.answers, at: mock.at, started: mock.started, endsAt: mock.endsAt, usedSecs: mock.usedSecs || 0, unit: mock.unit || 'point',
     items: mock.items.map(it => ({ skill: it.skill, level: it.level, points: it.points, label: it.label, p: it.p })) }) : null;
-  try { if (keep) localStorage.setItem(LS_MOCK, JSON.stringify(keep)); else localStorage.removeItem(LS_MOCK); } catch (e) {}
+  try { if (keep) localStorage.setItem(lsKey(LS_MOCK), JSON.stringify(keep)); else localStorage.removeItem(lsKey(LS_MOCK)); } catch (e) {}
   if (keep && mock && mock.serverId) keep.serverId = mock.serverId;
   if (env.db && env.base) {
     const doc = env.db.collection(env.base).doc('mock');
@@ -1801,7 +1804,7 @@ function saveMock() {                // a test in progress survives a reload; th
 async function loadMock() {
   let m = null;
   if (env.db && env.base) { try { const snap = await env.db.collection(env.base).doc('mock').get(); if (snap.exists) m = clone(snap.data()); } catch (e) {} }     // a frozen document would silently refuse his answers
-  if (!m) { try { const raw = localStorage.getItem(LS_MOCK); m = raw ? JSON.parse(raw) : null; } catch (e) {} }
+  if (!m) { try { const raw = localStorage.getItem(lsKey(LS_MOCK)); m = raw ? JSON.parse(raw) : null; } catch (e) {} }
   const ok = m && m.v === 1 && (m.phase === 'run' || m.phase === 'done') && Array.isArray(m.items) && m.items.length && Array.isArray(m.answers)
     && m.items.every(it => it && it.p && typeof it.p.question === 'string' && (isTyped(it.p) ? typeof it.p.answer === 'string' && Array.isArray(it.p.accepted) : Array.isArray(it.p.choices)));
   return ok ? m : null;
@@ -2067,7 +2070,7 @@ function viewParents() {
     h('p', { class: 'muted small' }, 'The daily goal is the size of "today\'s set" on his Home screen. Reaching it does not stop him practicing. Daily goal 3 to 30, weekly goal 10 to 200.'));
   const who = h('div', { class: 'sheet' }, h('h3', null, "Child's name"),
     env.childName
-      ? h('div', { class: 'stack' }, h('p', null, env.childName, h('span', { class: 'muted' }, ' (from the database on the home computer)')), switchLink())
+      ? h('div', { class: 'stack' }, h('p', null, env.childName, h('span', { class: 'muted' }, ' (from the database on the home computer)')), switchLink(), signedInLine())
       : h('div', { class: 'field' }, h('label', { for: 'pt-child' }, 'First name, shown on his Home and Score pages'),
           h('input', { type: 'text', id: 'pt-child', maxlength: 30, autocomplete: 'off', value: S.name || '',
             onchange: ev => { S.name = ev.target.value.trim().slice(0, 30); saveState(); render(); } })));
@@ -2161,7 +2164,8 @@ function viewPicker() {
           k.first_name, k.grade ? h('span', { class: 'small muted' }, 'Grade ' + k.grade) : null)))
       : h('p', null, 'Add the first child to get started. Progress is saved on the home computer.'),
     back || kids.length ? h('div', { class: 'row' }, back,
-      kids.length && !addingChild ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { addingChild = true; render(); } }, 'Add a child') : null) : null);
+      kids.length && !addingChild ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { addingChild = true; render(); } }, 'Add a child') : null) : null,
+    signedInLine());
   if (kids.length && !addingChild) return [list];
   const form = h('form', { class: 'sheet', onsubmit: addChild },
     h('h3', null, 'Add a child'),
@@ -2177,8 +2181,68 @@ function viewPicker() {
 function switchLink() {               // "Not Sam? Switch" on Home and the Parents page
   return canSwitch() ? h('button', { class: 'textbtn', type: 'button', onclick: switchChild }, childName() ? 'Not ' + childName() + '? Switch' : 'Switch child') : null;
 }
+/* ---------- on the home computer, from another device: sign in with a code sent by email ----------
+   No passwords. The server emails a six-digit code to an address on its list (server/app/sign_in.py)
+   and keeps the browser signed in with a cookie. The Mac itself never needs this. */
+const signIn = { step: 'email', email: '', busy: false, err: '' };
+async function askForCode(ev) {
+  ev.preventDefault();
+  const email = $('si-email').value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { signIn.err = 'Write the whole email address, like name@example.com.'; render(); return; }
+  Object.assign(signIn, { busy: true, err: '', email });
+  render();
+  try { await api('POST', '/api/auth/start', { email }); signIn.step = 'code'; }
+  catch (e) { signIn.err = e.code === 'offline' ? "Can't reach the home computer. Check that it is on." : e.detail || 'That did not work. Try again.'; }
+  signIn.busy = false; render();
+}
+async function sendCode(ev) {
+  ev.preventDefault();
+  const code = $('si-code').value.replace(/\s/g, '');
+  if (!/^\d{6}$/.test(code)) { signIn.err = 'The code is 6 numbers.'; render(); return; }
+  Object.assign(signIn, { busy: true, err: '' });
+  render();
+  try { await api('POST', '/api/auth/verify', { email: signIn.email, code }); location.replace(location.pathname + '#home'); location.reload(); return; }
+  catch (e) { signIn.err = e.code === 'offline' ? "Can't reach the home computer. Check that it is on." : e.detail || 'That did not work. Try again.'; }
+  signIn.busy = false; render();
+}
+async function signOut() {
+  await flushLocal();
+  await api('POST', '/api/auth/sign-out').catch(() => {});
+  try { for (const k of Object.keys(localStorage)) if (k.startsWith('mct-')) localStorage.removeItem(k); } catch (e) {}   // this device keeps nothing of the family's
+  location.replace(location.pathname);
+}
+function viewSignIn() {
+  const err = signIn.err ? h('p', { class: 'err', role: 'alert' }, signIn.err) : null;
+  if (signIn.step === 'code') {
+    const form = h('form', { class: 'sheet', onsubmit: sendCode },
+      h('h2', null, 'Check your email'),
+      h('p', null, 'We sent a 6-number code to ', h('strong', null, signIn.email), '. It works for 10 minutes.'),
+      h('div', { class: 'field' }, h('label', { for: 'si-code' }, 'Code'),
+        h('input', { type: 'text', id: 'si-code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: 7, class: 'code' })),
+      err,
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit', disabled: signIn.busy }, signIn.busy ? 'Checking' : 'Sign in'),
+        h('button', { class: 'btn quiet', type: 'button', onclick: () => { Object.assign(signIn, { step: 'email', err: '' }); render(); } }, 'Use a different email')),
+      h('p', { class: 'muted small' }, "No email? Look in spam, or ask the person who set up PuzzlePeak to add your address."));
+    setTimeout(() => { const c = $('si-code'); if (c && document.activeElement !== c) c.focus(); });
+    return [form];
+  }
+  return [h('form', { class: 'sheet', onsubmit: askForCode, novalidate: true },
+    h('h2', null, 'Sign in'),
+    h('p', null, 'For grown-ups. Sign in once on this device and it stays signed in. There is no password: we email you a code.'),
+    h('div', { class: 'field' }, h('label', { for: 'si-email' }, 'Your email'),
+      h('input', { type: 'email', id: 'si-email', autocomplete: 'email', maxlength: 254, value: signIn.email })),
+    err,
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit', disabled: signIn.busy }, signIn.busy ? 'Sending' : 'Email me a code')))];
+}
+function signedInLine() {             // "Signed in as jay@example.com. Sign out" on the picker and the Parents page
+  const me = LOCAL.me;
+  return env.local && me && me.email
+    ? h('p', { class: 'small muted' }, 'Signed in as ' + me.email + '. ', h('button', { class: 'textbtn', type: 'button', onclick: signOut }, 'Sign out'))
+    : null;
+}
 function render() {
-  document.querySelector('.book').classList.toggle('picking', !!env.picking);
+  document.querySelector('.book').classList.toggle('gate', !!(env.signingIn || env.picking));
+  if (env.signingIn) { $('view').replaceChildren(...viewSignIn()); return; }      // another device signs in first (12d-sign-in.js)
   if (env.picking) { $('view').replaceChildren(...viewPicker()); return; }       // who's practicing? (12c-child-picker.js)
   const route = ['practice', 'progress', 'parents', 'mock', 'score'].find(r => location.hash === '#' + r) || 'home';
   for (const r of ['home', 'practice', 'mock', 'score', 'progress', 'parents']) { const a = $('tab-' + r); if (r === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
@@ -2198,10 +2262,13 @@ async function boot() {
   if (db && user) { try { const id = await user.id(); if (id) { env.db = db; env.base = 'data/users/' + id; } } catch (e) {} }
   let saved = null;
   if (env.local) {
-    const kids = await api('GET', '/api/children').catch(() => null);
+    let kids = null;
+    [kids, LOCAL.me] = await Promise.all([api('GET', '/api/children').catch(e => e), api('GET', '/api/auth/me').catch(() => null)]);
+    if (kids && kids.code === 'sign_in') { env.ready = true; env.signingIn = true; render(); return; }   // boot again once signed in
+    if (!Array.isArray(kids)) kids = null;
     if (kids) {
       LOCAL.kids = kids;
-      LOCAL.child = chosenChild(kids);
+      LOCAL.child = LOCAL.picked = chosenChild(kids);
       if (LOCAL.child == null) { env.ready = true; env.picking = true; render(); return; }   // boot again once a child is picked
       try { saved = await loadLocalState(); } catch (e) { saved = null; }
     }

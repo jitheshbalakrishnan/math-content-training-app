@@ -84,8 +84,10 @@ def _num(v):
 
 # ---------- children ----------
 
-def list_children(db: Session) -> list[dict]:
-    rows = db.scalars(select(Child).order_by(Child.id)).all()
+def list_children(db: Session, family_id: int | None = None) -> list[dict]:
+    """Every child, or one family's (a signed-in grown-up sees only their own)."""
+    q = select(Child).order_by(Child.id)
+    rows = db.scalars(q if family_id is None else q.where(Child.family_id == family_id)).all()
     return [{"id": c.id, "first_name": c.first_name, "grade": c.grade, "family_id": c.family_id} for c in rows]
 
 

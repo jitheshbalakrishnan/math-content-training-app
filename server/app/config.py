@@ -22,3 +22,10 @@ def agents() -> dict:
     """Each agent's provider and model, from config/agents.toml."""
     with open(AGENTS_FILE, "rb") as f:
         return tomllib.load(f)["agents"]
+
+# Sending the sign-in code by email (app/mail.py). Without SMTP_USER it is printed in the terminal.
+SMTP_HOST = os.environ.get("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", "").strip()
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "").replace(" ", "")   # Google shows app passwords in groups of four
+MAIL_FROM = os.environ.get("MAIL_FROM", "").strip()

@@ -17,6 +17,15 @@ class Patch(BaseModel):
         return self
 
 
+class SignInStart(BaseModel):
+    email: str = Field(min_length=3, max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\.[^@\s]+\s*$")
+
+
+class SignInVerify(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+    code: str = Field(min_length=1, max_length=12)
+
+
 class ChildIn(BaseModel):
     first_name: str = Field(min_length=1, max_length=40)
     grade: int | None = Field(default=None, ge=1, le=12)

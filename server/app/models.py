@@ -85,6 +85,39 @@ class CustomTopic(Base):
     created_at: Mapped[datetime] = created()
 
 
+# ---------- signing in (app/sign_in.py) ----------
+
+class FamilyEmail(Base):
+    """A grown-up who may sign in with an emailed code, and the one family they see."""
+    __tablename__ = "family_emails"
+    __table_args__ = (CheckConstraint("email = lower(email)", name="email_lowercase"),)
+    email: Mapped[str] = mapped_column(Text, primary_key=True)
+    family_id: Mapped[int] = mapped_column(ForeignKey("families.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = created()
+
+
+class SignInCode(Base):
+    """A code sent by email. Only the newest one for an email works, once, until expires_at."""
+    __tablename__ = "sign_in_codes"
+    __table_args__ = (Index("sign_in_codes_by_email", "email", "created_at"),)
+    id: Mapped[int] = pk()
+    email: Mapped[str] = mapped_column(ForeignKey("family_emails.email", ondelete="CASCADE"))
+    code_hash: Mapped[str] = mapped_column(Text)
+    tries: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created()
+
+
+class WebSession(Base):
+    """A signed-in browser. The cookie holds the token; only its hash is stored."""
+    __tablename__ = "web_sessions"
+    token_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    email: Mapped[str] = mapped_column(ForeignKey("family_emails.email", ondelete="CASCADE"), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created()
+
+
 # ---------- problems and answers ----------
 
 class Problem(Base):

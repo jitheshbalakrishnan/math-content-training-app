@@ -35,6 +35,7 @@ uv run alembic revision --autogenerate -m "what changed"       # drafts a migrat
 
 - **One page, two runtimes.** `13-main.js` starts the page. Inside Claude, `env.sample` and `env.db` are the artifact's capabilities, and the page marks, levels and scores answers itself (`02-state.js` saves to the artifact db). Served by the server, `findLocalServer()` sets `env.local`, Claude calls go to `/api/claude`, and `02a-local-store.js` sends each answer to the API: the page shows its own result at once and then takes the server's.
 - **Server layers.** `app/main.py` (routes) → `app/service.py` (one function per action, given a session and the clock) → `app/rules/` and `app/points.py` (plain functions, no database). `app/access.py` decides who may call the API.
+- **Who is calling.** This Mac (loopback) and a device with the `APP_TOKEN` cookie see every family. Any other device signs in with a code emailed to an address in `family_emails` (`app/sign_in.py`, `app/mail.py`, no passwords) and sees only its own family: the middleware in `app/main.py` answers 404 for another family's `/api/children/{id}/...`. On the page, `12d-sign-in.js` shows sign-in and `12c-child-picker.js` shows "who's practicing?".
 - **Shared files.** The server reads `skill_map.json` and serves `math-contest-trainer.html` from the repo root, so a change to either affects both runtimes.
 - **Rules that exist twice.** Until the page uses the API everywhere, these pairs must stay the same rule. Change both together:
 
@@ -87,6 +88,7 @@ A Python backend for the owner's Mac: Postgres 17, and later the agents. See `se
 - A migration that has been merged is never edited; changes go in a new one.
 - Learner data and source papers stay out of the repo: exports, `import.sql` and PDFs are ignored by git. Past-paper questions may go into the owner's local database, never into the repo.
 - Secrets come from `.env` at the repo root, never committed.
+- Sign-in codes and session tokens are stored only as hashes. Anything that forwards outside requests to `localhost` (a tunnel, a proxy) would make every visitor look like this Mac to `access.py`; fix that before turning one on.
 
 ## Skill map conventions
 

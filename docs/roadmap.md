@@ -52,10 +52,12 @@ Built in three pull requests:
    with one child the page goes straight in, with none it asks for the first. A grown-up adds a
    child from the picker. Switching reloads the page, and is not offered during a mock test.
    No PIN per child, by the owner's choice; one can be added later.
-2. **Sign-in with an emailed passcode**, by the owner's choice: no passwords, and no Cloudflare
+2. **Sign-in with an emailed passcode** (done), by the owner's choice: no passwords, and no Cloudflare
    Access for now. A grown-up types their email, the server emails a short one-time code, and
    the browser keeps a session cookie. Each allowed email belongs to one family, and a family
-   sees only its own children. The Mac itself stays allowed without signing in.
+   sees only its own children. The Mac itself stays allowed without signing in. Codes go out
+   through the owner's Gmail (an app password in `.env`); emails are added with
+   `server/scripts/allow_email.py`. Adding emails from the Parents page could come later.
 3. **An introduction page** shown once after sign-in, before the picker.
 
 Later: reach the Mac app away from home with Cloudflare Tunnel. A tunnel forwards visitors to

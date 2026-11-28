@@ -2,9 +2,9 @@
 
     uv run uvicorn app.main:app --port 8000
 
-Only this Mac can reach it by default. To use it from another device at home, set APP_TOKEN in
-.env, run with --host 0.0.0.0, and open http://<mac-address>:8000/?token=<APP_TOKEN> once on that
-device (see app/access.py).
+Only this Mac can reach it by default. Run with --host 0.0.0.0 to use it from another device at
+home: there, a grown-up signs in with a code sent to their email (app/sign_in.py), or the device
+opens http://<mac-address>:8000/?token=<APP_TOKEN> once (see app/access.py).
 """
 import os
 import time
@@ -12,16 +12,17 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from . import access, schemas, service
+from . import access, mail, schemas, service, sign_in
 from .agents import claude
 from .config import CORS_ORIGINS, ROOT, agents
 from .db import Session as SessionMaker
-from .models import AgentRun
+from .models import AgentRun, Child
 
 PAGE = ROOT / "math-contest-trainer.html"
 APP_TOKEN = os.environ.get("APP_TOKEN", "").strip()
@@ -32,12 +33,41 @@ if CORS_ORIGINS:
 
 
 @app.middleware("http")
-async def only_allowed_devices(request: Request, call_next):
-    ok, why = access.decide(request.client.host if request.client else None, request.url.path, APP_TOKEN,
-                            request.cookies.get(access.COOKIE), request.headers.get(access.HEADER))
+async def only_allowed_callers(request: Request, call_next):
+    """Works out who is calling (access.py), and keeps a signed-in family to its own children."""
+    caller = await run_in_threadpool(_caller, request)
+    ok, why = access.decide(caller, request.url.path)
     if not ok:
-        return JSONResponse(status_code=403, content={"code": "not_allowed", "detail": why})
+        return JSONResponse(status_code=401, content={"code": "sign_in", "detail": why})
+    child_id = access.child_in_path(request.url.path)
+    if caller and caller.family_id is not None and child_id is not None \
+            and not await run_in_threadpool(_in_family, child_id, caller.family_id):
+        return JSONResponse(status_code=404, content={"detail": f"No child {child_id}."})    # as if it did not exist
+    request.state.caller = caller
     return await call_next(request)
+
+
+def _caller(request: Request) -> access.Caller | None:
+    if access.home_device(request.client.host if request.client else None, APP_TOKEN,
+                          request.cookies.get(access.COOKIE), request.headers.get(access.HEADER)):
+        return access.EVERY_FAMILY
+    token = request.cookies.get(access.SESSION_COOKIE)
+    if not token:
+        return None
+    with SessionMaker() as db:
+        return sign_in.caller_for(db, token, datetime.now(timezone.utc))
+
+
+def _in_family(child_id: int, family_id: int) -> bool:
+    with SessionMaker() as db:
+        return db.scalar(select(Child.family_id).where(Child.id == child_id)) == family_id
+
+
+def get_caller(request: Request) -> access.Caller:
+    caller = getattr(request.state, "caller", None)
+    if caller is None:                    # only the open routes run without a caller, and they do not ask
+        raise service.Problem(401, "Sign in with your email first.")
+    return caller
 
 
 def get_db() -> Iterator[Session]:
@@ -62,6 +92,7 @@ def problem(_: Request, e: service.Problem) -> JSONResponse:
 
 DB = Depends(get_db)
 NOW = Depends(get_now)
+CALLER = Depends(get_caller)
 
 
 def run(fn: Callable, db: Session):
@@ -132,15 +163,55 @@ def _record(model_used: str | None = None, **row) -> None:
         pass
 
 
+# ---------- signing in ----------
+
+@app.post("/api/auth/start")
+def auth_start(body: schemas.SignInStart, db: Session = DB, now: datetime = NOW):
+    """Emails a code if this email may sign in. The reply is the same either way."""
+    code = run(lambda: sign_in.start(db, body.email, now), db)
+    if code:
+        try:
+            mail.send_code(sign_in.normal_email(body.email), code)
+        except Exception:
+            raise service.Problem(502, "The email couldn't be sent. Try again in a minute.")
+    return {"ok": True}
+
+
+@app.post("/api/auth/verify")
+def auth_verify(body: schemas.SignInVerify, request: Request, db: Session = DB, now: datetime = NOW):
+    token = run(lambda: sign_in.verify(db, body.email, body.code, now), db)
+    r = JSONResponse({"ok": True, "email": sign_in.normal_email(body.email)})
+    r.set_cookie(access.SESSION_COOKIE, token, max_age=sign_in.SESSION_DAYS * 24 * 3600, httponly=True,
+                 samesite="lax", secure=request.url.scheme == "https")
+    return r
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    c = request.state.caller
+    return {"signed_in": c is not None, "email": c.email if c else None, "every_family": c is not None and c.family_id is None}
+
+
+@app.post("/api/auth/sign-out")
+def auth_sign_out(request: Request, db: Session = DB):
+    if token := request.cookies.get(access.SESSION_COOKIE):
+        run(lambda: sign_in.sign_out(db, token), db)
+    r = JSONResponse({"ok": True})
+    r.delete_cookie(access.SESSION_COOKIE)
+    return r
+
+
 # ---------- children ----------
 
 @app.get("/api/children")
-def children(db: Session = DB):
-    return service.list_children(db)
+def children(db: Session = DB, caller: access.Caller = CALLER):
+    return service.list_children(db, caller.family_id)
 
 
 @app.post("/api/children", status_code=201)
-def add_child(body: schemas.ChildIn, db: Session = DB):
+def add_child(body: schemas.ChildIn, db: Session = DB, caller: access.Caller = CALLER):
+    if caller.family_id is not None:      # a signed-in grown-up adds to their own family only
+        body = body.model_copy(update={"family_id": caller.family_id})
     return run(lambda: service.create_child(db, body), db)
 
 

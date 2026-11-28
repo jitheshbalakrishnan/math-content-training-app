@@ -1,7 +1,7 @@
 /* ---------- served from the home computer: progress lives in its database ----------
    The server marks every answer, sets levels and keeps points; the page shows its own copy at once
    and takes the server's on the reply. Mock tests run on the server's clock. */
-const LOCAL = { child: null, kids: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
+const LOCAL = { child: null, picked: null, kids: null, me: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
 async function api(method, path, body, keepalive) {   // keepalive: still sent if the page is closing
   let r;
   try {
@@ -33,6 +33,7 @@ async function loadLocalState() {   // his saved progress from the database, in 
 }
 function localNotice(e) {
   showNotice(e && e.code === 'offline' ? "Can't reach the home computer, so this wasn't saved. Check that it is on."
+    : e && e.code === 'sign_in' ? 'This device was signed out, so this wasn\'t saved. Reload the page to sign in again.'
     : 'Something could not be saved on the home computer. Your last answer may not count.');
 }
 function queueChildSave() {          // settings and the placement, sent a moment after the last change
@@ -187,7 +188,7 @@ function mockFromServer(t) {         // a test on the server, in the page's shap
 async function localLoadMock(sum) {  // a test still running on the server, or the one he last left in this browser
   if (sum.live_mock && sum.live_mock.status === 'in_progress') return mockFromServer(await api('GET', '/api/children/' + LOCAL.child + '/mocks/' + sum.live_mock.id));
   let kept = null;
-  try { kept = JSON.parse(localStorage.getItem(LS_MOCK) || 'null'); } catch (e) {}
+  try { kept = JSON.parse(localStorage.getItem(lsKey(LS_MOCK)) || 'null'); } catch (e) {}
   if (!kept || !kept.serverId || kept.phase !== 'run') return null;
   const t = await api('GET', '/api/children/' + LOCAL.child + '/mocks/' + kept.serverId).catch(() => null);
   if (t && t.status === 'abandoned') showNotice('Your last test was left for more than two minutes, so it ended and was not scored.');

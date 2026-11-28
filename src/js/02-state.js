@@ -2,7 +2,7 @@
 let S = null;                       // learner state (saved)
 let cur = null;                     // the problem on screen (not saved)
 let placedNote = false;
-const env = { ready: false, picking: false, sample: null, db: null, base: null, local: false, childName: '' };   // childName: from the database, when served locally   // local: served by the server on the home computer
+const env = { ready: false, picking: false, signingIn: false, sample: null, db: null, base: null, local: false, childName: '' };   // childName: from the database, when served locally   // local: served by the server on the home computer
 
 function newState() { return { v: 1, contest: null, placement: { queue: [], i: 0, done: false }, skills: {}, planned: null, retry: null, last: null, custom: [], focus: null, verify: false, mocks: [], tier: 'quick', grade: null, days: {}, goals: { day: 10, week: 50 }, name: '', points: 0, topicPts: {} }; }
 function skillState(id) { return S.skills[id] || (S.skills[id] = { level: 3, up: 0, down: 0, n: 0, ok: 0, reasons: {}, recent: [] }); }
@@ -23,6 +23,7 @@ function styleFor(sk, kind) {         // a contest style guide for this skill, f
 }
 function contestSkills() { return allSkills().filter(s => S.contest === 'both' || s.contests.includes(S.contest)); }
 
+const lsKey = base => env.local && LOCAL.picked ? base + ':child-' + LOCAL.picked : base;   // on the home computer each child has their own backup in this browser
 function showNotice(t) { const n = $('notice'); n.textContent = t; n.hidden = !t; }
 
 async function loadState() {
@@ -32,13 +33,13 @@ async function loadState() {
       if (snap.exists) return clone(snap.data());      // documents from the database are frozen; the app edits its state in place, so it needs its own copy
     } catch (e) { env.db = null; showNotice('Could not reach your saved progress. For now, progress is kept on this device only.'); }
   }
-  try { const raw = localStorage.getItem(LS); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  try { const raw = localStorage.getItem(lsKey(LS)); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
 }
 let saveChain = Promise.resolve();
 function saveState() {
   if (env.local && LOCAL.child) queueChildSave();         // levels and points are saved by the answer itself
   const copy = clone(S);
-  try { localStorage.setItem(LS, JSON.stringify(copy)); } catch (e) {}
+  try { localStorage.setItem(lsKey(LS), JSON.stringify(copy)); } catch (e) {}
   if (env.db && env.base) {
     saveChain = saveChain.then(() => env.db.collection(env.base).doc('state').set(copy))
       .catch(() => showNotice('Could not save to your account just now. Progress is kept on this device.'));
