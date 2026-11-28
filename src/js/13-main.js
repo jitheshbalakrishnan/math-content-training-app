@@ -23,6 +23,9 @@ async function boot() {
   if (!saved) saved = await loadState();
   if (saved && saved.v === 1) S = Object.assign(newState(), saved);
   if (!Array.isArray(S.custom)) S.custom = [];
+  if (S.contest === 'olympiad') S.contest = 'moems';          // the CREST entry was replaced by MOEMS
+  for (const t of S.custom) if (Array.isArray(t.contests)) t.contests = [...new Set(t.contests.map(c => c === 'olympiad' ? 'moems' : c))].filter(c => MAP.contests[c]);
+  if (S.contest && S.contest !== 'both' && !MAP.contests[S.contest]) S.contest = null;
   syncCustom();
   if (!Array.isArray(S.mocks)) S.mocks = [];
   if (!S.days || typeof S.days !== 'object' || Array.isArray(S.days)) S.days = {};

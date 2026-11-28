@@ -2,10 +2,10 @@
    The server marks every answer, sets levels and keeps points; the page shows its own copy at once
    and takes the server's on the reply. Mock tests run on the server's clock. */
 const LOCAL = { child: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
-async function api(method, path, body) {
+async function api(method, path, body, keepalive) {   // keepalive: still sent if the page is closing
   let r;
   try {
-    r = await fetch(path, { method, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
+    r = await fetch(path, { method, keepalive: !!keepalive, headers: body ? { 'content-type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   } catch (e) { throw { code: 'offline' }; }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw { code: j.code || (r.status === 409 ? 'conflict' : 'failed'), detail: j.detail || '', status: r.status };
@@ -27,7 +27,7 @@ async function loadLocalState() {   // his saved progress from the database, in 
     placement: Array.isArray(pl.queue) ? { queue: pl.queue, i: pl.i || 0, done: !!pl.done } : { queue: [], i: 0, done: false },
     skills: Object.fromEntries(Object.entries(sum.skills || {}).map(([k, s]) => [k, fromServerSkill(s)])),
     goals: sum.goals, tier: set.tier === 'default' ? 'default' : 'quick', verify: !!set.verify,
-    planned: set.planned || null, retry: set.retry || null, last: set.last || null,
+    planned: set.planned || null, retry: set.retry || null, last: set.last || null, grade: set.grade || null,
     custom, points: sum.points || 0, topicPts: sum.topic_points || {}, name: sum.first_name || '',
     days: Object.fromEntries(days.map(d => [d.day, { n: d.n, ok: d.ok, pts: d.pts }])),
     mocks: mockHistoryFromServer(mocks),
@@ -41,7 +41,7 @@ function queueChildSave() {          // settings and the placement, sent a momen
   clearTimeout(LOCAL.timer);
   LOCAL.timer = setTimeout(() => {
     const g = goals(), body = { contest: S.contest, focus: S.focus, daily_goal: g.day, weekly_goal: g.week, placement: S.placement,
-      settings: { tier: S.tier, verify: !!S.verify, planned: S.planned, retry: S.retry, last: S.last } };
+      settings: { tier: S.tier, verify: !!S.verify, planned: S.planned, retry: S.retry, last: S.last, grade: S.grade || null } };
     LOCAL.chain = LOCAL.chain.then(() => api('PATCH', '/api/children/' + LOCAL.child, body)).catch(localNotice);
   }, 300);
 }
@@ -49,13 +49,14 @@ function localAnswer(c) {            // store the problem, then the answer; the 
   const p = c.p, t = c.target;
   c.saved = (async () => {
     const pid = await (c.problemSaved || Promise.reject()).catch(() => api('POST', '/api/problems', problemBody(c)).then(pr => pr.id));
-    const a = await api('POST', '/api/children/' + LOCAL.child + '/answers', { problem_id: pid, mode: t.mode,
-      chosen_index: c.picked, hints_used: c.hints, seconds: c.ms != null ? Math.round(c.ms / 1000) : null });
+    const a = await api('POST', '/api/children/' + LOCAL.child + '/answers', Object.assign({ problem_id: pid, mode: t.mode,
+      hints_used: c.hints, seconds: c.ms != null ? Math.round(c.ms / 1000) : null }, answerField(p, c.picked)));
     S.skills[t.skill] = fromServerSkill(a.skill);
     return a.answer_id;
   })();
   c.saved.catch(localNotice);
 }
+const answerField = (p, given) => isTyped(p) ? { typed_answer: blankAnswer(given) ? null : String(given) } : { chosen_index: given == null ? null : given };
 function afterSave(c, step) {         // changes to one answer go out one at a time, in the order he made them
   if (!c.saved) return;
   c.queue = (c.queue || c.saved).then(id => step(id).catch(e => { if (e.status !== 409) localNotice(e); }).then(() => id));
@@ -67,7 +68,7 @@ function localReason(c) {            // a reason or note added after answering; 
     .then(r => { if (r && r.releveled && r.skill) { S.skills[c.target.skill] = fromServerSkill(r.skill); if (cur === c) render(); } }));
 }
 function localRetry(c, pick) {       // another go at a missed problem, marked by the server
-  afterSave(c, id => api('POST', '/api/children/' + LOCAL.child + '/answers/' + id + '/retry', { chosen_index: pick }));
+  afterSave(c, id => api('POST', '/api/children/' + LOCAL.child + '/answers/' + id + '/retry', answerField(c.p, pick)));
 }
 function localLevel(skill, level) {  // placement sets a starting level directly
   api('PUT', '/api/children/' + LOCAL.child + '/skills/' + encodeURIComponent(skill), { level }).catch(localNotice);
@@ -76,9 +77,11 @@ function localLevel(skill, level) {  // placement sets a starting level directly
 /* ---------- practice: the problem on screen is saved as his current one, so any device can pick it up ---------- */
 function problemBody(c) {
   const p = c.p, t = c.target;
-  return { skill: t.skill, level: Math.max(1, Math.min(5, t.level)), contest: S.contest && S.contest !== 'both' ? S.contest : null,
-    question: p.question, choices: p.choices, answer_index: p.answer, solution: p.solution || null, hints: p.hints || [],
-    figure: p.figure || null, choice_figures: p.choice_figures || null, written_by: 'writer', check_status: p.checked ? 'passed' : 'unchecked' };
+  const key = isTyped(p) ? { answer_kind: 'typed', choices: null, answer_index: null, accepted_answers: p.accepted || [p.answer] }
+    : { answer_kind: 'choice', choices: p.choices, answer_index: p.answer };
+  return Object.assign(key, { skill: t.skill, level: Math.max(1, Math.min(5, t.level)), contest: c.contest || (S.contest && S.contest !== 'both' ? S.contest : null),
+    grade: c.grade || (isTyped(p) && contestGrade()) || null, question: p.question, solution: p.solution || null, hints: p.hints || [],
+    figure: p.figure || null, choice_figures: p.choice_figures || null, written_by: 'writer', check_status: p.checked ? 'passed' : 'unchecked' });
 }
 function practiceSet() {             // the open practice set, started once and reused
   if (!LOCAL.session) LOCAL.session = api('POST', '/api/children/' + LOCAL.child + '/practice', { kind: S.placement.done ? 'daily' : 'placement' }).then(s => s.id);
@@ -90,7 +93,10 @@ function localShowProblem(c) {
   c.problemSaved.then(pid => practiceSet().then(sid => api('PATCH', '/api/children/' + LOCAL.child + '/practice/' + sid, { current_problem_id: pid, position: doneToday() })))
     .catch(() => {});                // resuming is a convenience; the answer itself is what must be saved
 }
-const fromServerProblem = p => ({ question: p.question, choices: p.choices, answer: p.answer_index, hints: p.hints || [], solution: p.solution || '',
+const fromServerProblem = p => p.answer_kind === 'typed'
+  ? { kind: 'typed', question: p.question, choices: null, answer: (p.accepted_answers || [])[0] || null, accepted: p.accepted_answers || null, hints: p.hints || [], solution: p.solution || '',
+    figure: p.figure || null, choice_figures: null, checked: p.check_status === 'passed' }
+  : ({ question: p.question, choices: p.choices, answer: p.answer_index, hints: p.hints || [], solution: p.solution || '',
   figure: p.figure || null, choice_figures: p.choice_figures || null, checked: p.check_status === 'passed' });
 async function localResume(sum) {    // the problem he left on screen, if he has not answered it since
   const open = sum.open_practice;
@@ -99,7 +105,7 @@ async function localResume(sum) {    // the problem he left on screen, if he has
   const seen = await api('GET', '/api/children/' + LOCAL.child + '/seen');
   if (seen.includes(open.current_problem_id)) return null;
   const p = await api('GET', '/api/problems/' + open.current_problem_id);
-  return p && p.answer_index != null ? p : null;
+  return p && (p.answer_index != null || (p.accepted_answers || []).length) ? p : null;
 }
 function resumeProblem(p) {          // put it back on screen exactly as it was
   const mode = !S.placement.done ? 'placement' : S.retry === p.skill ? 'retry' : 'practice';
@@ -111,8 +117,8 @@ function resumeProblem(p) {          // put it back on screen exactly as it was
 async function localStartMock(m, minutes) {
   m.starting = true; render();
   try {
-    const ids = await Promise.all(m.items.map(it => api('POST', '/api/problems', problemBody({ p: it.p, target: { skill: it.skill, level: it.level } })).then(pr => pr.id)));
-    const made = await api('POST', '/api/children/' + LOCAL.child + '/mocks', { contest: mockPaper().key, size: m.size, minutes, unit: m.unit || 'point',
+    const ids = await Promise.all(m.items.map(it => api('POST', '/api/problems', problemBody({ p: it.p, target: { skill: it.skill, level: it.level }, contest: mockPaper().key, grade: m.grade })).then(pr => pr.id)));
+    const made = await api('POST', '/api/children/' + LOCAL.child + '/mocks', { contest: mockPaper().key, grade: m.grade || null, size: m.size, minutes, unit: m.unit || 'point',
       items: m.items.map((it, i) => ({ problem_id: ids[i], points: it.points, label: it.label || null })) });
     const run = await api('POST', '/api/children/' + LOCAL.child + '/mocks/' + made.id + '/start');
     Object.assign(m, { serverId: made.id, phase: 'run', answers: m.items.map(() => null), at: 0, started: Date.parse(run.started_at), endsAt: Date.parse(run.ends_at), beat: Date.now() });
@@ -121,9 +127,24 @@ async function localStartMock(m, minutes) {
   saveMock(); render();
 }
 function localMockAnswer(m, pos, choice) {   // only his latest answer to each question is kept
-  m.sending = (m.sending || Promise.resolve()).then(() => api('PUT', '/api/children/' + LOCAL.child + '/mocks/' + m.serverId + '/answers/' + pos, { chosen_index: choice }))
+  const body = typeof choice === 'string' ? { typed_answer: choice } : { chosen_index: choice };
+  m.sending = (m.sending || Promise.resolve()).then(() => api('PUT', '/api/children/' + LOCAL.child + '/mocks/' + m.serverId + '/answers/' + pos, body))
     .catch(e => { if (e.status === 409) localMockBeat(m, true); else localNotice(e); });
 }
+function localMockType(m, pos, text) {   // a typed answer goes out once he stops typing for a moment
+  const t = m.typing || (m.typing = {});
+  clearTimeout(t[pos] && t[pos].timer);
+  t[pos] = { text, timer: setTimeout(() => { delete t[pos]; localMockAnswer(m, pos, text); }, 700) };
+}
+function flushTyping(m, closing) {   // send any typed answer still waiting: before scoring, on moving to another question, or as the page closes
+  for (const [pos, w] of Object.entries(m.typing || {})) {
+    clearTimeout(w.timer);
+    if (closing) api('PUT', '/api/children/' + LOCAL.child + '/mocks/' + m.serverId + '/answers/' + pos, w.text == null ? { chosen_index: null } : { typed_answer: w.text }, true).catch(() => {});
+    else localMockAnswer(m, +pos, w.text);
+  }
+  m.typing = {};
+}
+window.addEventListener('pagehide', () => { if (mock && mock.serverId && mock.phase === 'run') flushTyping(mock, true); });
 function localMockBeat(m, now) {     // tell the server he is still here; it ends a test left for more than two minutes
   if (!m.serverId || m.phase !== 'run' || (!now && Date.now() - (m.beat || 0) < 15000)) return;
   m.beat = Date.now();
@@ -134,6 +155,7 @@ function localMockBeat(m, now) {     // tell the server he is still here; it end
   }).catch(() => {});
 }
 async function localFinishMock(m) {  // the server scores it; the keys come back for the review
+  flushTyping(m);
   try {
     const done = await (m.sending || Promise.resolve()).then(() => api('POST', '/api/children/' + LOCAL.child + '/mocks/' + m.serverId + '/finish'));
     fillFromServer(m, done);
@@ -149,15 +171,17 @@ function fillFromServer(m, done) {   // keys, solutions and his saved answers, f
   done.items.forEach((row, i) => {
     const it = m.items[i];
     if (!it) return;
-    if (row.problem.answer_index != null) { it.p.answer = row.problem.answer_index; it.p.solution = row.problem.solution || ''; }
-    m.answers[i] = row.chosen_index;
+    if (row.problem.answer_kind === 'typed' && (row.problem.accepted_answers || []).length) { it.p.answer = row.problem.accepted_answers[0]; it.p.accepted = row.problem.accepted_answers; it.p.solution = row.problem.solution || ''; }
+    else if (row.problem.answer_index != null) { it.p.answer = row.problem.answer_index; it.p.solution = row.problem.solution || ''; }
+    m.answers[i] = row.problem.answer_kind === 'typed' ? row.typed_answer : row.chosen_index;
   });
   if (done.seconds_used != null) m.usedSecs = done.seconds_used;
 }
 function mockFromServer(t) {         // a test on the server, in the page's shape
-  return { v: 1, phase: t.status === 'in_progress' ? 'run' : 'done', serverId: t.id, serverDone: t.status === 'finished', size: t.size, unit: t.unit,
+  return { v: 1, phase: t.status === 'in_progress' ? 'run' : 'done', serverId: t.id, serverDone: t.status === 'finished', size: t.size, unit: t.unit, grade: t.grade || null,
+    kind: t.items.some(r => r.problem.answer_kind === 'typed') ? 'typed' : 'choice',
     items: t.items.map(r => ({ skill: r.problem.skill, level: r.problem.level, points: r.points, label: r.label, p: fromServerProblem(r.problem) })),
-    answers: t.items.map(r => r.chosen_index), at: 0, started: Date.parse(t.started_at), endsAt: Date.parse(t.ends_at), usedSecs: t.seconds_used || 0, beat: 0 };
+    answers: t.items.map(r => r.problem.answer_kind === 'typed' ? r.typed_answer : r.chosen_index), at: 0, started: Date.parse(t.started_at), endsAt: Date.parse(t.ends_at), usedSecs: t.seconds_used || 0, beat: 0 };
 }
 async function localLoadMock(sum) {  // a test still running on the server, or the one he last left in this browser
   if (sum.live_mock && sum.live_mock.status === 'in_progress') return mockFromServer(await api('GET', '/api/children/' + LOCAL.child + '/mocks/' + sum.live_mock.id));

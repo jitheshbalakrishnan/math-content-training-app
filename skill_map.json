@@ -118,24 +118,104 @@
         ]
       }
     },
-    "imc": {
-      "name": "International Math Contest (IMC)",
-      "format_note": "Organizer, grade level, question count and time limit still to confirm.",
-      "short": "International Math Contest",
-      "choices": 5
-    },
-    "olympiad": {
-      "name": "CREST Mathematics Olympiad (CMO), grade 6",
-      "short": "CREST Math Olympiad",
-      "format_note": "From the CREST grade 6 sample paper: 50 multiple-choice questions with four options in 60 minutes. Practical Mathematics has 40 questions at 1 mark and the Achiever's Section has 10 at 2 marks, for 60 marks. The skills combine two sources by the owner's decision: the CREST paper's own syllabus (number, geometry, mensuration, algebra, ratio, symmetry, data) and an olympiad syllabus the owner supplied earlier, which adds seven logical reasoning skills. Whether wrong answers lose marks is not confirmed.",
-      "choices": 4,
+    "moems": {
+      "name": "MOEMS Division M (grades 6-8)",
+      "short": "MOEMS",
+      "answer": "typed",
+      "format_note": "Math Olympiads for Elementary and Middle Schools, Division M. Each of the five contests in a season has 5 problems in 30 minutes, worth 1 point each, with written answers and no calculators. Replaces the CREST entry by the owner's decision; skills tagged olympiad were retagged where they fit MOEMS.",
       "paper": {
-        "minutes": 60,
-        "unit": "mark",
+        "minutes": 30,
+        "unit": "point",
+        "note": "Write each answer as a number. No calculators.",
         "sections": [
           {
-            "label": "Practical Mathematics",
-            "count": 40,
+            "label": "Contest problems",
+            "count": 5,
+            "points": 1,
+            "levels": [
+              3,
+              3,
+              4,
+              4,
+              5
+            ]
+          }
+        ]
+      },
+      "style": {
+        "source_note": "Written in our own words from a general understanding of the MOEMS format and the owner's sample. No contest problem is copied here; the examples below are original.",
+        "rules": [
+          "A short word problem whose answer is one number. There are no answer choices.",
+          "Reward a clever idea over long arithmetic. Everything can be done with pencil and paper.",
+          "Ask for exactly one value and say what units or form it should be in.",
+          "Favor these shapes: the least or greatest whole number with a property, counting arrangements or paths, digit puzzles, consecutive numbers, averages and totals, remainders, working backwards, areas of combined shapes, and rates.",
+          "Problems later in a set can describe a small situation that the student must model, such as a rule applied over and over.",
+          "In the solution, name the key idea first, then the steps."
+        ],
+        "tiers": [
+          {
+            "label": "opening problem",
+            "levels": [
+              1,
+              2,
+              3
+            ],
+            "text": "one key observation, then a quick calculation."
+          },
+          {
+            "label": "middle problem",
+            "levels": [
+              4
+            ],
+            "text": "two ideas to combine, or a careful count."
+          },
+          {
+            "label": "final problem",
+            "levels": [
+              5
+            ],
+            "text": "short to state, but needs organized case work or an insight such as working backwards or using a remainder pattern."
+          }
+        ],
+        "examples": [
+          {
+            "tier": "opening problem",
+            "question": "The sum of three consecutive whole numbers is 87. What is the largest of the three numbers?",
+            "answer_text": "30",
+            "idea": "The middle number is 87 ÷ 3 = 29."
+          },
+          {
+            "tier": "middle problem",
+            "question": "A bag of marbles can be shared equally among 4, 6 or 9 children with none left over. What is the smallest number of marbles greater than 50 the bag could hold?",
+            "answer_text": "72",
+            "idea": "The number is a multiple of 36, the least common multiple."
+          },
+          {
+            "tier": "final problem",
+            "question": "How many three-digit whole numbers have digits that add up to 5?",
+            "answer_text": "15",
+            "idea": "List by the hundreds digit: 5 + 4 + 3 + 2 + 1 = 15."
+          }
+        ]
+      }
+    },
+    "imc": {
+      "name": "RSM International Math Contest (IMC)",
+      "short": "IMC",
+      "answer": "typed",
+      "grades": [
+        5,
+        6
+      ],
+      "format_note": "From the owner: 75 minutes, 14 questions, each answered by writing the number, with a separate paper for grade 5 and grade 6. Questions get harder through the paper. Points per question are not confirmed, so each counts 1 point here.",
+      "paper": {
+        "minutes": 75,
+        "unit": "point",
+        "note": "Write each answer as a number. Fractions like 3/4 and mixed numbers like 2 1/2 are fine.",
+        "sections": [
+          {
+            "label": "Questions 1 to 5",
+            "count": 5,
             "points": 1,
             "levels": [
               2,
@@ -143,9 +223,18 @@
             ]
           },
           {
-            "label": "Achiever's Section",
-            "count": 10,
-            "points": 2,
+            "label": "Questions 6 to 10",
+            "count": 5,
+            "points": 1,
+            "levels": [
+              3,
+              4
+            ]
+          },
+          {
+            "label": "Questions 11 to 14",
+            "count": 4,
+            "points": 1,
             "levels": [
               4,
               5
@@ -154,70 +243,58 @@
         ]
       },
       "style": {
-        "source_note": "Written in our own words after studying the CREST grade 6 sample paper. No question from it is copied here; the examples below are original.",
+        "source_note": "Written in our own words from the owner's description of the RSM IMC format. No contest problem is copied here; the examples below are original.",
         "rules": [
-          "Ask it the way a school textbook exercise would: direct, with exactly what to find stated plainly.",
-          "One fact or one standard calculation per question at the lower levels. No trick wording.",
-          "Favor these question shapes: fill in the blank with a term or value, which statement is true or not true, find the value of x, simplify an expression, read a value off a graph or table, or match two short lists where each choice is a complete matching.",
-          "Numbers may need written working: decimals, fractions, percentages and ratios are welcome.",
-          "Use the vocabulary of the grade 6 syllabus, such as HCF and LCM, integers, ratio, perimeter and area, lines of symmetry.",
-          "In the solution, show the standard method step by step with each calculation written out."
+          "The answer is one number: a whole number, a fraction in lowest terms or a decimal. There are no answer choices.",
+          "State the form of the answer when it could be written more than one way, for example 'as a fraction in lowest terms' or 'in centimeters'.",
+          "Early questions check fluent, careful calculation and can often be done in a smarter way than the obvious one.",
+          "Later questions are short puzzles that need two or three ideas joined together: working backwards, a digit argument, a pattern, or a clever regrouping.",
+          "Keep the numbers friendly enough to work without a calculator.",
+          "In the solution, show the smart shortcut first when there is one."
         ],
         "tiers": [
           {
-            "label": "1-mark",
+            "label": "early",
             "levels": [
               1,
-              2,
-              3
+              2
             ],
-            "text": "a single concept recalled or one routine calculation."
+            "text": "a single calculation or fact, with a shortcut that saves time."
           },
           {
-            "label": "2-mark Achiever's Section",
+            "label": "middle",
             "levels": [
-              4,
+              3,
+              4
+            ],
+            "text": "a word problem with two or three steps, or a calculation that needs a good idea to stay short."
+          },
+          {
+            "label": "late",
+            "levels": [
               5
             ],
-            "text": "two or three linked steps or two concepts combined, still solved by a standard method."
+            "text": "a short puzzle where the key is to spot a structure, test cases or reason about digits."
           }
         ],
         "examples": [
           {
-            "tier": "1-mark",
-            "question": "Fill in the blank: A triangle whose three sides all have different lengths is called a ______ triangle.",
-            "choices": [
-              "Equilateral",
-              "Isosceles",
-              "Scalene",
-              "Right"
-            ],
-            "answer": 2,
-            "idea": "Scalene means no two sides are equal."
+            "tier": "early",
+            "question": "Compute 25 × 36 − 25 × 32.",
+            "answer_text": "100",
+            "idea": "Take out the 25: 25 × 4 = 100."
           },
           {
-            "tier": "1-mark",
-            "question": "The ratio of boys to girls in a club is 2:5. If the club has 35 children, how many are girls?",
-            "choices": [
-              "10",
-              "14",
-              "21",
-              "25"
-            ],
-            "answer": 3,
-            "idea": "7 parts make 35, so one part is 5 and the girls are 5 parts, 25."
+            "tier": "middle",
+            "question": "Mia's water bottle is 3/4 full. After she drinks 150 mL it is 1/2 full. How many mL does the bottle hold when full?",
+            "answer_text": "600",
+            "idea": "The 150 mL is 1/4 of the bottle."
           },
           {
-            "tier": "2-mark Achiever's Section",
-            "question": "The price of a book is raised by 20%, and the new price is then reduced by 20%. Compared with the original price, the final price is:",
-            "choices": [
-              "4% lower",
-              "the same",
-              "4% higher",
-              "2% lower"
-            ],
-            "answer": 0,
-            "idea": "100 becomes 120, then 120 minus 24 is 96, which is 4% below 100."
+            "tier": "late",
+            "question": "A and B are different digits, and the two-digit numbers AB and BA add up to 121. If A is greater than B, what is the largest the number AB can be?",
+            "answer_text": "92",
+            "idea": "AB + BA = 11 × (A + B), so A + B = 11; the largest A is 9."
           }
         ]
       }
@@ -261,7 +338,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [],
       "levels": {
@@ -277,7 +354,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -298,7 +375,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -315,7 +392,7 @@
       "topic": "number",
       "contests": [
         "kangaroo",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops",
@@ -334,7 +411,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.fractions",
@@ -355,7 +432,7 @@
       "topic": "algebra",
       "contests": [
         "kangaroo",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -372,7 +449,7 @@
       "topic": "algebra",
       "contests": [
         "kangaroo",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -407,7 +484,8 @@
       "name": "Symbol math",
       "topic": "algebra",
       "contests": [
-        "kangaroo"
+        "kangaroo",
+        "moems"
       ],
       "prerequisites": [
         "algebra.balance_equations"
@@ -425,7 +503,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -446,7 +524,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "geometry.perimeter"
@@ -468,7 +546,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "geometry.area_rect_tri"
@@ -485,7 +563,7 @@
       "topic": "geometry",
       "contests": [
         "kangaroo",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [],
       "levels": {
@@ -516,8 +594,7 @@
       "name": "Reflections and rotations",
       "topic": "geometry",
       "contests": [
-        "kangaroo",
-        "olympiad"
+        "kangaroo"
       ],
       "prerequisites": [
         "geometry.coordinate_grid"
@@ -536,7 +613,8 @@
       "name": "Truth-teller and liar logic",
       "topic": "logic",
       "contests": [
-        "kangaroo"
+        "kangaroo",
+        "moems"
       ],
       "prerequisites": [],
       "levels": {
@@ -550,7 +628,8 @@
       "name": "Calendar and clock problems",
       "topic": "logic",
       "contests": [
-        "kangaroo"
+        "kangaroo",
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops",
@@ -571,7 +650,7 @@
       "topic": "logic",
       "contests": [
         "kangaroo",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [],
       "levels": {
@@ -585,7 +664,8 @@
       "name": "Counting paths and combinations",
       "topic": "logic",
       "contests": [
-        "kangaroo"
+        "kangaroo",
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -603,7 +683,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.fractions"
@@ -621,7 +701,7 @@
       "contests": [
         "kangaroo",
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "word.rates"
@@ -638,7 +718,8 @@
       "topic": "word",
       "contests": [
         "kangaroo",
-        "imc"
+        "imc",
+        "moems"
       ],
       "prerequisites": [
         "algebra.balance_equations"
@@ -655,7 +736,8 @@
       "topic": "word",
       "contests": [
         "kangaroo",
-        "imc"
+        "imc",
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -672,7 +754,7 @@
       "topic": "number",
       "contests": [
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [],
       "levels": {
@@ -687,7 +769,7 @@
       "topic": "number",
       "contests": [
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -770,8 +852,7 @@
       "name": "Data handling",
       "topic": "data",
       "contests": [
-        "imc",
-        "olympiad"
+        "imc"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -792,7 +873,7 @@
       "topic": "data",
       "contests": [
         "imc",
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.fractions"
@@ -808,27 +889,11 @@
       ]
     },
     {
-      "id": "number.roman_numerals",
-      "name": "Roman numerals",
-      "topic": "number",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [
-        "number.place_value"
-      ],
-      "levels": {
-        "1": "Read or write a Roman numeral up to 39",
-        "3": "Convert numbers up to 1000 and spot an invalid numeral",
-        "5": "Compare or do arithmetic with numerals that use subtractive pairs"
-      }
-    },
-    {
       "id": "number.primes",
       "name": "Primes and prime factorization",
       "topic": "number",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.factors_multiples"
@@ -844,7 +909,7 @@
       "name": "Integers and negative numbers",
       "topic": "number",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -860,7 +925,7 @@
       "name": "Ratio and proportion",
       "topic": "number",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.fractions"
@@ -876,7 +941,7 @@
       "name": "Algebraic expressions and simple equations",
       "topic": "algebra",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "algebra.balance_equations"
@@ -892,7 +957,7 @@
       "name": "Triangles, polygons and solids",
       "topic": "geometry",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "geometry.lines_angles"
@@ -904,44 +969,11 @@
       }
     },
     {
-      "id": "geometry.symmetry",
-      "name": "Line and rotational symmetry",
-      "topic": "geometry",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [],
-      "levels": {
-        "1": "Say whether a shape has a line of symmetry",
-        "3": "Count lines of symmetry, or find the order of rotational symmetry",
-        "5": "Shade the fewest cells so a pattern becomes symmetric, or combine line and rotational symmetry"
-      },
-      "figures": [
-        "grid"
-      ]
-    },
-    {
-      "id": "geometry.constructions",
-      "name": "Ruler and compass constructions",
-      "topic": "geometry",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [
-        "geometry.lines_angles"
-      ],
-      "levels": {
-        "1": "Name the tool or first step for a basic construction",
-        "3": "Order the steps to construct a 60 degree angle or a perpendicular bisector",
-        "5": "Reason about what a construction guarantees, such as equal distances from the bisector"
-      }
-    },
-    {
       "id": "geometry.circles",
       "name": "Circles: circumference and area",
       "topic": "geometry",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "geometry.area_rect_tri"
@@ -957,7 +989,7 @@
       "name": "Mode and range",
       "topic": "data",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "data.averages"
@@ -973,87 +1005,11 @@
       ]
     },
     {
-      "id": "word.profit_loss",
-      "name": "Profit and loss",
-      "topic": "word",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [
-        "number.percent"
-      ],
-      "levels": {
-        "1": "Find profit or loss from cost price and selling price",
-        "3": "Find profit or loss as a percentage of cost price",
-        "5": "Find cost price or selling price from a percentage, or track two sales in a row"
-      }
-    },
-    {
-      "id": "word.simple_interest",
-      "name": "Simple interest",
-      "topic": "word",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [
-        "number.percent"
-      ],
-      "levels": {
-        "1": "Find the interest for one year at a given rate",
-        "3": "Find simple interest or the total amount over several years",
-        "5": "Find the rate, time or principal from the other three"
-      }
-    },
-    {
-      "id": "logic.alphabet_series",
-      "name": "Number and alphabet series",
-      "topic": "logic",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [
-        "algebra.patterns_sequences"
-      ],
-      "levels": {
-        "1": "Continue a letter series with a fixed skip",
-        "3": "Find the missing term in a series mixing letters and numbers",
-        "5": "Find the wrong term, or a series with two alternating rules"
-      }
-    },
-    {
-      "id": "logic.coding_decoding",
-      "name": "Coding and decoding",
-      "topic": "logic",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [],
-      "levels": {
-        "1": "Decode a word when each letter moves a fixed number of places",
-        "3": "Work out the rule from one coded word and apply it to another",
-        "5": "Codes that use number values of letters or a rule that changes by position"
-      }
-    },
-    {
-      "id": "logic.analogy_odd_one_out",
-      "name": "Analogy and odd one out",
-      "topic": "logic",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [],
-      "levels": {
-        "1": "Pick the odd one out from five numbers or words",
-        "3": "Complete a number or word analogy",
-        "5": "Find the odd one out where two rules look plausible and only one fits all the others"
-      }
-    },
-    {
       "id": "logic.cubes_dice",
       "name": "Cubes and dice",
       "topic": "logic",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "geometry.volume_rect_solids"
@@ -1065,39 +1021,11 @@
       }
     },
     {
-      "id": "logic.direction_sense",
-      "name": "Direction sense",
-      "topic": "logic",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [],
-      "levels": {
-        "1": "Follow two turns and say which way someone faces",
-        "3": "Follow a walk with several legs and find the distance or direction from the start",
-        "5": "Walks with turns given as left and right from a changing heading, or two walkers"
-      }
-    },
-    {
-      "id": "logic.blood_relations",
-      "name": "Family relationship puzzles",
-      "topic": "logic",
-      "contests": [
-        "olympiad"
-      ],
-      "prerequisites": [],
-      "levels": {
-        "1": "Name the relationship from one statement",
-        "3": "Chain two or three statements to find how two people are related",
-        "5": "Coded relationships, or a family of six with several clues"
-      }
-    },
-    {
       "id": "logic.venn_diagrams",
       "name": "Venn diagram reasoning",
       "topic": "logic",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
@@ -1113,7 +1041,7 @@
       "name": "Powers and exponents",
       "topic": "number",
       "contests": [
-        "olympiad"
+        "moems"
       ],
       "prerequisites": [
         "number.whole_ops"
