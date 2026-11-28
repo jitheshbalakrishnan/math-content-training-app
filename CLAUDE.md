@@ -1,3 +1,7 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 # PuzzlePeak (Math Contest Trainer)
 
 A practice app for a grade 5-6 student preparing for Math Kangaroo, MOEMS Division M and the RSM International Math Contest (IMC). It runs as a single page hosted inside Claude. Claude writes each problem, a second Claude call can check the answer (a setting, off by default), and the app adapts difficulty per skill.
@@ -10,6 +14,35 @@ A practice app for a grade 5-6 student preparing for Math Kangaroo, MOEMS Divisi
 - `math-contest-trainer.html`: the built page that gets published. Generated, never edited by hand.
 - `server/`: the local backend (see below).
 - `docs/roadmap.md`: plans, decisions made with the owner, open questions and what comes next. Read it before starting new work.
+
+## Commands
+
+```bash
+# The page (from the repo root)
+python3 build.py && python3 build.py --check
+
+# The server (from server/)
+uv sync
+uv run alembic upgrade head                        # after every pull, in case there is a new migration
+uv run uvicorn app.main:app --port 8000            # the app at /, every route at /docs
+uv run pytest                                      # rules, schemas and the import; no database needed
+uv run pytest tests/test_rules.py::test_two_wrongs_go_down   # one test
+TEST_DATABASE_URL=postgresql+psycopg:///math_trainer_test uv run pytest   # also the API and migrations
+uv run alembic revision --autogenerate -m "what changed"       # drafts a migration; read it before using it
+```
+
+## How the pieces fit
+
+- **One page, two runtimes.** `13-main.js` starts the page. Inside Claude, `env.sample` and `env.db` are the artifact's capabilities, and the page marks, levels and scores answers itself (`02-state.js` saves to the artifact db). Served by the server, `findLocalServer()` sets `env.local`, Claude calls go to `/api/claude`, and `02a-local-store.js` sends each answer to the API: the page shows its own result at once and then takes the server's.
+- **Server layers.** `app/main.py` (routes) → `app/service.py` (one function per action, given a session and the clock) → `app/rules/` and `app/points.py` (plain functions, no database). `app/access.py` decides who may call the API.
+- **Shared files.** The server reads `skill_map.json` and serves `math-contest-trainer.html` from the repo root, so a change to either affects both runtimes.
+- **Rules that exist twice.** Until the page uses the API everywhere, these pairs must stay the same rule. Change both together:
+
+  | Page | Server |
+  |---|---|
+  | `src/js/03-leveling.js` (`applyResult`) | `app/rules/leveling.py` |
+  | `src/js/03c-answers.js` (`typedMatches`) | `app/rules/answers.py` |
+  | `src/js/03b-points.js` (`pointsFor`) | `app/points.py` |
 
 ## Build and publish
 
@@ -47,7 +80,7 @@ A Python backend for the owner's Mac: Postgres 17, and later the agents. See `se
 - Every row that belongs to a child carries `child_id`. Problems belong to no child; one child never gets the same problem twice.
 - Status columns are text with a CHECK constraint, not Postgres enums.
 - Each agent's model lives in `config/agents.toml`, never in code.
-- The server marks answers, changes levels and gives points (`app/rules/`); it never trusts the page for these. Keep `app/rules/leveling.py` and `src/js/03-leveling.js` the same rule until the page uses the API.
+- The server marks answers, changes levels and gives points (`app/rules/`); it never trusts the page for these.
 - Mock test keys stay hidden from the API until the test is finished or abandoned.
 - The page can also be served by the server (`GET /`). There, `env.local` is true and `env.sample` is `localSample()` (`src/js/12b-local-server.js`), which sends each call to `/api/claude` with its agent: `writer`, `checker` or `tutor`. Pass the agent through `withAgent()`, never directly, because Claude's own page does not accept the option. The key stays on the server.
 - A migration that has been merged is never edited; changes go in a new one.
@@ -61,14 +94,14 @@ A Python backend for the owner's Mac: Postgres 17, and later the agents. See `se
 - `figures` lists the figure types a skill may use. Leave it out for text-only skills.
 - A contest entry may carry `short` (display name), `choices` (4 or 5 answer choices), `answer: "typed"` (answered by writing a number, not by choosing), `grades` (a separate paper per grade, picked on the mock test page), `style` (rules, tiers with levels, original examples; a typed contest's examples have `answer_text` instead of choices) and `paper` (minutes, unit, note, sections) for mock tests. A contest without a `paper` borrows Kangaroo's.
 - MOEMS replaced the CREST entry, whose key was `olympiad`. The page moves a saved `olympiad` choice to `moems` when it loads.
-- `extra: true` marks a skill that is practised but is not in the contest's own syllabus, so mock tests leave it out.
+- `extra: true` marks a skill that is practiced but is not in the contest's own syllabus, so mock tests leave it out.
 - To add a contest: add it under `contests`, tag existing skills that overlap, and add new skills for the rest. `build.py` rejects unknown prerequisite ids.
 
 ## Testing
 
-There is no test suite yet. Changes have been checked with a headless browser and stand-ins for Claude and storage, which proves the flow but not the quality of real generated problems. Say which of the two a change was tested with.
+The page has no test suite. Page changes are checked in a headless browser with stand-ins for Claude and storage, which proves the flow but not the quality of real generated problems. Say whether a change was tested that way or with real Claude calls. Serve the page over http for tests that reload; Chromium can drop `localStorage` for `file://` pages.
 
-For `server/`: `uv run pytest` runs without a database; set `TEST_DATABASE_URL` to an empty scratch database to also check the migration and the import against Postgres.
+The server has a pytest suite in `server/tests/` (see Commands). Without `TEST_DATABASE_URL` the database tests are skipped; point it at an empty scratch database to also check the API, the migrations and the import against Postgres.
 
 ## Working agreement
 
