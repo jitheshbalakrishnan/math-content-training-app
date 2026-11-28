@@ -21,7 +21,7 @@ A practice app for a grade 5-6 student preparing for Math Kangaroo, MOEMS Divisi
 # The page (from the repo root)
 python3 build.py && python3 build.py --check
 
-# The server (from server/)
+# The server (from server/); copy .env.example to .env at the repo root first (ANTHROPIC_API_KEY, DATABASE_URL)
 uv sync
 uv run alembic upgrade head                        # after every pull, in case there is a new migration
 uv run uvicorn app.main:app --port 8000            # the app at /, every route at /docs
@@ -43,6 +43,7 @@ uv run alembic revision --autogenerate -m "what changed"       # drafts a migrat
   | `src/js/03-leveling.js` (`applyResult`) | `app/rules/leveling.py` |
   | `src/js/03c-answers.js` (`typedMatches`) | `app/rules/answers.py` |
   | `src/js/03b-points.js` (`pointsFor`) | `app/points.py` |
+  | `src/js/03a-daily-tally.js` (`streak`, `thisWeek`) | `app/rules/progress.py` |
 
 ## Build and publish
 
@@ -62,7 +63,7 @@ uv run alembic revision --autogenerate -m "what changed"       # drafts a migrat
 - **Leveling stays in plain code.** `applyResult` and `pickNext` decide levels and the next skill. Claude is used for writing, checking and tutoring only.
 - **Claude calls are bounded.** At most two drafts per problem, a time limit per call, and no retry loops. Calls start from a learner action.
 - **Points are a reward only.** `pointsFor` (src/js/03b-points.js) gives the level when right first time, 1 for a fixed retry, 0 otherwise (a guess earns 0). Keep it the same rule as `server/app/points.py`. `repoint` adjusts by the difference, so changing a reason never double-counts. Points never change levels.
-- **Mock tests measure, practice teaches.** A mock test gives no hints, tutor or feedback until it ends, takes its remaining time from the stored end time, and never changes skill levels.
+- **Mock tests measure, practice teaches.** A mock test gives no hints, tutor or feedback until it ends, takes its remaining time from the stored end time, and never changes skill levels. A test cannot be paused: on the server, if the page has not reported in for more than two minutes the test is abandoned and not scored, and the clock keeps running meanwhile (`app/rules/mock_clock.py`).
 - **No secrets in the page.** It runs in the viewer's browser.
 
 ## Data
