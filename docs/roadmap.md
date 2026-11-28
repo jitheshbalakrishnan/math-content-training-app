@@ -58,6 +58,8 @@ Built in three pull requests:
    sees only its own children. The Mac itself stays allowed without signing in. Codes go out
    through the owner's Gmail (an app password in `.env`); emails are added with
    `server/scripts/allow_email.py`. Adding emails from the Parents page could come later.
+   The sign-in page is a welcome page: the PuzzlePeak name, what it is for, then the two steps,
+   with "Send a new code" on the code step.
 3. **An introduction page** shown once after sign-in, before the picker.
 
 Later: reach the Mac app away from home with Cloudflare Tunnel. A tunnel forwards visitors to
