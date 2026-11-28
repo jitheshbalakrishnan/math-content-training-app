@@ -16,6 +16,7 @@ function viewHome() {
     h('div', { class: 'stack' },
       h('div', { class: 'sheet' },
         h('h2', null, childName() ? 'Hi, ' + childName() + '! Ready to climb?' : "Today's climb"),
+        switchLink(),
         h('p', null, say),
         h('div', { class: 'setline' }, setBar(done, g.day, done < g.day ? done : -1)),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: go }, label))),

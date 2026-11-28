@@ -46,16 +46,24 @@ Last updated: 2026-11-28.
 
 ## Next up: login workflow
 
-Agreed scope:
+Built in three pull requests:
 
-- Child profiles in the database (the `children` table already exists) and a
-  "who's practicing?" picker on the page. Today the page uses the first child it finds
-  (`loadLocalState` in `src/js/02a-local-store.js`).
-- Reach the Mac app away from home with **Cloudflare Tunnel + Cloudflare Access** as a pilot.
-  Postgres stays local on the Mac.
-- Today's access control (`server/app/access.py`): the Mac itself is always allowed; other devices
-  need `APP_TOKEN`, set once through `/?token=...`, which stores a cookie.
-- An introduction page for first-time visitors.
+1. **"Who's practicing?" picker** (done): on the Mac copy, each browser remembers its last child;
+   with one child the page goes straight in, with none it asks for the first. A grown-up adds a
+   child from the picker. Switching reloads the page, and is not offered during a mock test.
+   No PIN per child, by the owner's choice; one can be added later.
+2. **Sign-in with an emailed passcode**, by the owner's choice: no passwords, and no Cloudflare
+   Access for now. A grown-up types their email, the server emails a short one-time code, and
+   the browser keeps a session cookie. Each allowed email belongs to one family, and a family
+   sees only its own children. The Mac itself stays allowed without signing in.
+3. **An introduction page** shown once after sign-in, before the picker.
+
+Later: reach the Mac app away from home with Cloudflare Tunnel. A tunnel forwards visitors to
+`localhost`, so before it is turned on, `access.py` must stop trusting loopback requests that
+arrive through it (requests carrying Cloudflare's `Cf-Ray` or `Cf-Connecting-IP` headers).
+
+Today's access control (`server/app/access.py`): the Mac itself is always allowed; other devices
+need `APP_TOKEN`, set once through `/?token=...`, which stores a cookie.
 
 ## Agents
 

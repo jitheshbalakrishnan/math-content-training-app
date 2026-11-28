@@ -164,6 +164,12 @@ a.btn{text-decoration:none;display:flex;align-items:center}
 .week i.on{background:var(--ink);border-color:var(--ink)}
 .week i.today{border-color:var(--margin)}
 .tag{font-size:.8rem;font-weight:700;background:var(--bad-bg);color:var(--bad);padding:1px 8px;margin-left:8px;white-space:nowrap}
+/* who's practicing? (on the home computer) */
+.book.picking nav,.book.picking .parents-link{display:none}
+.kids{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:12px}
+.btn.kid{display:flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:1.25rem;min-height:72px;text-align:left}
+.btn.kid[aria-current="true"]{border-color:var(--pine);box-shadow:inset 4px 0 0 var(--pine)}
+.textbtn{align-self:flex-start;background:none;border:0;padding:4px 0;font:inherit;font-size:.95rem;color:var(--pine-dark);text-decoration:underline;cursor:pointer}
 .burst{position:relative;display:inline-block;width:0;height:0;vertical-align:middle;margin-left:16px}
 .burst i{position:absolute;left:0;top:0;width:9px;height:9px;background:var(--c);opacity:0;animation:fly .75s ease-out forwards}
 @keyframes fly{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(220deg);opacity:0}}
@@ -342,7 +348,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 let S = null;                       // learner state (saved)
 let cur = null;                     // the problem on screen (not saved)
 let placedNote = false;
-const env = { ready: false, sample: null, db: null, base: null, local: false, childName: '' };   // childName: from the database, when served locally   // local: served by the server on the home computer
+const env = { ready: false, picking: false, sample: null, db: null, base: null, local: false, childName: '' };   // childName: from the database, when served locally   // local: served by the server on the home computer
 
 function newState() { return { v: 1, contest: null, placement: { queue: [], i: 0, done: false }, skills: {}, planned: null, retry: null, last: null, custom: [], focus: null, verify: false, mocks: [], tier: 'quick', grade: null, days: {}, goals: { day: 10, week: 50 }, name: '', points: 0, topicPts: {} }; }
 function skillState(id) { return S.skills[id] || (S.skills[id] = { level: 3, up: 0, down: 0, n: 0, ok: 0, reasons: {}, recent: [] }); }
@@ -392,7 +398,7 @@ async function logAttempt(a) {
 /* ---------- served from the home computer: progress lives in its database ----------
    The server marks every answer, sets levels and keeps points; the page shows its own copy at once
    and takes the server's on the reply. Mock tests run on the server's clock. */
-const LOCAL = { child: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
+const LOCAL = { child: null, kids: null, timer: null, chain: Promise.resolve(), session: null, summary: null, resume: null };
 async function api(method, path, body, keepalive) {   // keepalive: still sent if the page is closing
   let r;
   try {
@@ -404,9 +410,7 @@ async function api(method, path, body, keepalive) {   // keepalive: still sent i
 }
 const fromServerSkill = s => ({ level: s.level, up: s.up, down: s.down, n: s.attempts, ok: s.correct, reasons: s.reasons || {}, recent: s.recent || [] });
 async function loadLocalState() {   // his saved progress from the database, in the page's own shape
-  const kids = await api('GET', '/api/children');
-  if (!kids.length) return null;
-  const id = LOCAL.child = kids[0].id;                    // the first child, until there is a picker
+  const id = LOCAL.child;                                 // picked in 12c-child-picker.js
   const [sum, days, custom, mocks] = await Promise.all([api('GET', '/api/children/' + id), api('GET', '/api/children/' + id + '/days'),
     api('GET', '/api/children/' + id + '/topics'), api('GET', '/api/children/' + id + '/mocks')]);
   env.childName = sum.first_name || '';
@@ -430,11 +434,14 @@ function localNotice(e) {
 }
 function queueChildSave() {          // settings and the placement, sent a moment after the last change
   clearTimeout(LOCAL.timer);
-  LOCAL.timer = setTimeout(() => {
-    const g = goals(), body = { contest: S.contest, focus: S.focus, daily_goal: g.day, weekly_goal: g.week, placement: S.placement,
-      settings: { tier: S.tier, verify: !!S.verify, planned: S.planned, retry: S.retry, last: S.last, grade: S.grade || null } };
-    LOCAL.chain = LOCAL.chain.then(() => api('PATCH', '/api/children/' + LOCAL.child, body)).catch(localNotice);
-  }, 300);
+  LOCAL.timer = setTimeout(sendChildSave, 300);
+}
+function sendChildSave() {
+  LOCAL.timer = null;
+  const g = goals(), body = { contest: S.contest, focus: S.focus, daily_goal: g.day, weekly_goal: g.week, placement: S.placement,
+    settings: { tier: S.tier, verify: !!S.verify, planned: S.planned, retry: S.retry, last: S.last, grade: S.grade || null } };
+  const child = LOCAL.child;
+  LOCAL.chain = LOCAL.chain.then(() => api('PATCH', '/api/children/' + child, body)).catch(localNotice);
 }
 function localAnswer(c) {            // store the problem, then the answer; the reply's level and points are the real ones
   const p = c.p, t = c.target;
@@ -1492,6 +1499,7 @@ function viewHome() {
     h('div', { class: 'stack' },
       h('div', { class: 'sheet' },
         h('h2', null, childName() ? 'Hi, ' + childName() + '! Ready to climb?' : "Today's climb"),
+        switchLink(),
         h('p', null, say),
         h('div', { class: 'setline' }, setBar(done, g.day, done < g.day ? done : -1)),
         h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: go }, label))),
@@ -2059,7 +2067,7 @@ function viewParents() {
     h('p', { class: 'muted small' }, 'The daily goal is the size of "today\'s set" on his Home screen. Reaching it does not stop him practicing. Daily goal 3 to 30, weekly goal 10 to 200.'));
   const who = h('div', { class: 'sheet' }, h('h3', null, "Child's name"),
     env.childName
-      ? h('p', null, env.childName, h('span', { class: 'muted' }, ' (from the database on the home computer)'))
+      ? h('div', { class: 'stack' }, h('p', null, env.childName, h('span', { class: 'muted' }, ' (from the database on the home computer)')), switchLink())
       : h('div', { class: 'field' }, h('label', { for: 'pt-child' }, 'First name, shown on his Home and Score pages'),
           h('input', { type: 'text', id: 'pt-child', maxlength: 30, autocomplete: 'off', value: S.name || '',
             onchange: ev => { S.name = ev.target.value.trim().slice(0, 30); saveState(); render(); } })));
@@ -2105,12 +2113,73 @@ function localSample() {             // the same shape as Claude's page capabili
   };
   return sample;
 }
-async function localChildName() {    // the child's first name from the database (the first child, until there is a picker)
-  try { const r = await fetch('/api/children', { cache: 'no-store' }); const list = r.ok ? await r.json() : []; return (list[0] && list[0].first_name) || ''; }
-  catch (e) { return ''; }
-}
 function withAgent(opts, agent) { return env.local ? Object.assign(opts, { agent }) : opts; }   // Claude's own page does not take this option
+/* ---------- on the home computer: who's practicing? ----------
+   Each browser remembers its last choice. Picking another child reloads the page, so nothing from
+   one child's practice can carry over to another's. */
+const LS_CHILD = 'mct-child';
+let addingChild = false;
+function chosenChild(kids) {          // the child asked for in the address, this browser's last choice, or the only child there is
+  const q = new URLSearchParams(location.search), asked = Number(q.get('child'));
+  if (q.has('child')) { q.delete('child'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); }
+  let kept = null;
+  try { kept = Number(localStorage.getItem(LS_CHILD)); } catch (e) {}
+  for (const id of [asked, kept]) if (id && kids.some(k => k.id === id)) return id;
+  return kids.length === 1 ? kids[0].id : null;
+}
+async function flushLocal() {         // let settings and answers still on their way reach the home computer first
+  if (LOCAL.timer) { clearTimeout(LOCAL.timer); sendChildSave(); }
+  const waits = [LOCAL.chain, cur && (cur.queue || cur.saved)].map(p => Promise.resolve(p).catch(() => {}));
+  await Promise.race([Promise.all(waits), new Promise(r => setTimeout(r, 5000))]);
+}
+async function pickChild(id) {
+  try { localStorage.setItem(LS_CHILD, String(id)); } catch (e) {}
+  if (id === LOCAL.child) { env.picking = false; render(); return; }
+  env.picking = 'going'; render();
+  await flushLocal();
+  location.replace(location.pathname + '?child=' + id + '#home');
+}
+const canSwitch = () => env.local && Array.isArray(LOCAL.kids) && !(mock && mock.phase === 'run');   // never in the middle of a test
+function switchChild() { if (canSwitch()) { env.picking = true; addingChild = false; render(); } }
+async function addChild(ev) {
+  ev.preventDefault();
+  const name = $('kid-name').value.trim().slice(0, 40), grade = Number($('kid-grade').value) || null, err = $('kid-error'), btn = $('kid-add');
+  const fail = t => { err.textContent = t; err.hidden = false; btn.disabled = false; };
+  if (!name) return fail('Write a first name.');
+  btn.disabled = true;
+  try { const k = await api('POST', '/api/children', { first_name: name, grade }); pickChild(k.id); }
+  catch (e) { fail(e.status === 409 ? 'There is already a child called ' + name + '.' : e.code === 'offline' ? "Can't reach the home computer. Check that it is on." : 'That did not work. Try again.'); }
+}
+function viewPicker() {
+  if (env.picking === 'going') return [h('div', { class: 'sheet' }, busyLine('Getting ready'))];
+  const kids = LOCAL.kids || [];
+  const back = LOCAL.child ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { env.picking = false; render(); } }, 'Back') : null;
+  const list = h('div', { class: 'sheet' },
+    h('h2', null, kids.length ? "Who's practicing?" : 'Who will practice?'),
+    kids.length
+      ? h('div', { class: 'kids' }, kids.map(k => h('button', { class: 'btn kid', type: 'button', 'aria-current': k.id === LOCAL.child ? 'true' : null, onclick: () => pickChild(k.id) },
+          k.first_name, k.grade ? h('span', { class: 'small muted' }, 'Grade ' + k.grade) : null)))
+      : h('p', null, 'Add the first child to get started. Progress is saved on the home computer.'),
+    back || kids.length ? h('div', { class: 'row' }, back,
+      kids.length && !addingChild ? h('button', { class: 'btn quiet', type: 'button', onclick: () => { addingChild = true; render(); } }, 'Add a child') : null) : null);
+  if (kids.length && !addingChild) return [list];
+  const form = h('form', { class: 'sheet', onsubmit: addChild },
+    h('h3', null, 'Add a child'),
+    h('p', { class: 'muted small' }, 'For grown-ups. Each child gets their own levels, points and tests.'),
+    h('div', { class: 'field' }, h('label', { for: 'kid-name' }, 'First name'),
+      h('input', { type: 'text', id: 'kid-name', maxlength: 40, autocomplete: 'off' })),
+    h('div', { class: 'field' }, h('label', { for: 'kid-grade' }, 'Grade'),
+      h('select', { id: 'kid-grade' }, h('option', { value: '' }, 'Not set'), [3, 4, 5, 6, 7, 8].map(g => h('option', { value: g }, 'Grade ' + g)))),
+    h('p', { class: 'err', id: 'kid-error', role: 'alert', hidden: true }),
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit', id: 'kid-add' }, 'Add and start')));
+  return [list, form];
+}
+function switchLink() {               // "Not Sam? Switch" on Home and the Parents page
+  return canSwitch() ? h('button', { class: 'textbtn', type: 'button', onclick: switchChild }, childName() ? 'Not ' + childName() + '? Switch' : 'Switch child') : null;
+}
 function render() {
+  document.querySelector('.book').classList.toggle('picking', !!env.picking);
+  if (env.picking) { $('view').replaceChildren(...viewPicker()); return; }       // who's practicing? (12c-child-picker.js)
   const route = ['practice', 'progress', 'parents', 'mock', 'score'].find(r => location.hash === '#' + r) || 'home';
   for (const r of ['home', 'practice', 'mock', 'score', 'progress', 'parents']) { const a = $('tab-' + r); if (r === route) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   $('view').replaceChildren(...(route === 'progress' ? viewProgress() : route === 'parents' ? viewParents() : route === 'mock' ? viewMock() : route === 'score' ? viewScore() : route === 'home' ? viewHome() : viewPractice()));
@@ -2125,12 +2194,18 @@ async function boot() {
   const use = n => (window.claude && window.claude.use) ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
   const [sample, db, user] = await Promise.all([use('sample'), use('db'), use('user')]);
   env.sample = sample;
-  if (!sample && await findLocalServer()) { env.sample = localSample(); env.local = true; env.childName = await localChildName(); }
+  if (!sample && await findLocalServer()) { env.sample = localSample(); env.local = true; }
   if (db && user) { try { const id = await user.id(); if (id) { env.db = db; env.base = 'data/users/' + id; } } catch (e) {} }
   let saved = null;
   if (env.local) {
-    try { saved = await loadLocalState(); } catch (e) { saved = null; }
-    if (!saved) { LOCAL.child = null; showNotice('No child is set up in the database yet, so progress is kept in this browser.'); }
+    const kids = await api('GET', '/api/children').catch(() => null);
+    if (kids) {
+      LOCAL.kids = kids;
+      LOCAL.child = chosenChild(kids);
+      if (LOCAL.child == null) { env.ready = true; env.picking = true; render(); return; }   // boot again once a child is picked
+      try { saved = await loadLocalState(); } catch (e) { saved = null; }
+    }
+    if (!saved) { LOCAL.child = null; showNotice("Couldn't load progress from the home computer, so for now it is kept in this browser."); }
   }
   if (!saved) saved = await loadState();
   if (saved && saved.v === 1) S = Object.assign(newState(), saved);
